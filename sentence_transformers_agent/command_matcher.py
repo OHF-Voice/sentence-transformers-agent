@@ -41,8 +41,14 @@ class Command:
 
         templates_dict = command_dict.get("templates")
         if templates_dict:
+            templates_outer_dict = dict(templates_dict)
+            templates_data = templates_outer_dict.pop("data")
             command.templates = Intents.from_dict(
-                {"language": command.language, "intents": {"Command": templates_dict}}
+                {
+                    "language": command.language,
+                    "intents": {"Command": {"data": templates_data}},
+                    **templates_outer_dict,
+                }
             )
 
         return command
