@@ -1,0 +1,6 @@
+PyYAML
+hassil
+sentence-transformers
+lingua-franca
+numpy
+jinja2
