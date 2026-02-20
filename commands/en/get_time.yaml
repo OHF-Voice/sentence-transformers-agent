@@ -20,5 +20,11 @@ response: |
 
 tests:
   - sentences:
+      - What's the time?
+      - What time is it currently?
       - I want to know the time
+      - Can you give me the current time?
+      - Current time.
+      - tell me the time right now
+      - what time is it at the moment
     response: 1:02 AM

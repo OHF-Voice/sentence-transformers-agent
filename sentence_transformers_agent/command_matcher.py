@@ -6,6 +6,8 @@ from sentence_transformers import SentenceTransformer
 from hassil import recognize_best, RecognizeResult
 from hassil.intents import Intents, Intent, IntentData
 
+_THRESHOLD = 0.85
+
 
 @dataclass
 class Command:
@@ -88,7 +90,7 @@ class CommandMatcher:
             else:
                 self.centroids = np.vstack((self.centroids, centroid[0]))
 
-    def match(self, text: str) -> Optional[CommandMatch]:
+    def match(self, text: str, threshold: float = _THRESHOLD) -> Optional[CommandMatch]:
         if not self.all_commands:
             return None  # no commands
 
@@ -121,6 +123,11 @@ class CommandMatcher:
         sims = (self.centroids @ q.T).squeeze(-1)  # shape (N,)
         order = np.argsort(-sims)  # descending
         best_idx = order[0]
+        best_score = float(sims[best_idx])
+        if best_score < threshold:
+            # Below threshold
+            return None
+
         best_command = self.centroid_commands[best_idx]
 
         return CommandMatch(best_command)

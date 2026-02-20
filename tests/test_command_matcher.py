@@ -18,7 +18,8 @@ def model_fixture() -> SentenceTransformer:
     )
 
 
-def test_matcher(model: SentenceTransformer) -> None:
+@pytest.fixture(name="matcher", scope="session")
+def matcher_fixture(model: SentenceTransformer) -> CommandMatcher:
     matcher = CommandMatcher(model)
     matcher.add(
         Command(
@@ -31,14 +32,23 @@ def test_matcher(model: SentenceTransformer) -> None:
         ).add_templates(["turn off [the] lights"]),
     )
 
-    # Should match template
+    return matcher
+
+
+def test_template_match(matcher: CommandMatcher) -> None:
     result = matcher.match("turn on the lights")
     assert result is not None
     assert result.command.name == "lights_on"
     assert result.template_result is not None
 
-    # Fuzzy match
+
+def test_fuzzy_match(matcher: CommandMatcher) -> None:
     result = matcher.match("lights off")
     assert result is not None
     assert result.command.name == "lights_off"
     assert result.template_result is None
+
+
+def test_no_match(matcher: CommandMatcher) -> None:
+    result = matcher.match("this shouldn't match anything")
+    assert result is None
