@@ -5,9 +5,12 @@ name: Get time
 description: Respond with the current time
 
 templates:
+  expansion_rules:
+    what_is: (what is|what's|whats|tell me)
   data:
     - sentences:
-        - (what is|what's|whats|tell me) the [current] time
+        - <what_is> the [current] time
+        - <what_is> the time [[right now]]
         - what time is it [[right] now]
 
 examples:
@@ -19,12 +22,19 @@ response: |
 
 
 tests:
-  - sentences:
-      - What's the time?
-      - What time is it currently?
-      - I want to know the time
-      - Can you give me the current time?
-      - Current time.
-      - tell me the time right now
-      - what time is it at the moment
-    response: 1:02 AM
+  templates:
+    - sentences:
+        - What's the time?
+        - tell me the time right now
+        - what is the current time?
+        - tell me the time right now
+      response: 1:02 AM
+
+  examples:
+    - sentences:
+        - I want to know the time
+        - Can you give me the current time?
+        - Current time.
+        - what time is it at the moment
+        - What time is it currently?
+      response: 1:02 AM

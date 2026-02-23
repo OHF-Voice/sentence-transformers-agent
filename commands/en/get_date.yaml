@@ -1,0 +1,49 @@
+---
+language: en
+
+name: Get date
+description: Respond with the current date
+
+templates:
+  expansion_rules:
+    what_is: (what is|what's|whats|tell me)
+  data:
+    - sentences:
+        - <what_is> (todays|today's|the current) date
+        - <what_is> the date [today]
+
+examples:
+  - what is the date?
+  - tell me today's date
+
+response: |
+  {% set day = now().day %}
+  {% set suffix = 'th' %}
+  {% if day % 100 not in [11, 12, 13] %}
+    {% if day % 10 == 1 %}
+      {% set suffix = 'st' %}
+    {% elif day % 10 == 2 %}
+      {% set suffix = 'nd' %}
+    {% elif day % 10 == 3 %}
+      {% set suffix = 'rd' %}
+    {% endif %}
+  {% endif %}
+
+  {{ now().strftime("%B ") }}{{ day }}{{ suffix }}, {{ now().year }}
+
+tests:
+  templates:
+    - sentences:
+        - what's the date
+        - what's the date today
+        - what is today's date
+        - tell me the date
+      response: September 17th, 2013
+
+  examples:
+    - sentences:
+        - tell me the current day
+        - what day is it
+        - What's the current month?
+        - what is today?
+      response: September 17th, 2013

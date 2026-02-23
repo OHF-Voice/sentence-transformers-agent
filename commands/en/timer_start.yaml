@@ -44,8 +44,13 @@ examples:
 response: |
   Timer started.
 
-
 tests:
-  - sentences:
-      - 5 minute timer
-    response: "Timer started."
+  templates:
+    - sentences:
+        - 5 minute timer
+      response: "Timer started."
+
+  examples:
+    - sentences:
+        - Create a timer with a duration of twenty-five minutes.
+      response: "Timer started."

@@ -1,0 +1,43 @@
+---
+language: es
+
+name: Get time
+description: Respond with the current time
+
+templates:
+  expansion_rules:
+    dime: "(sab(es|é)|dime|dec(ir|í|id)[me]|ind(i|í)(ca|que|car|cá)[me])"
+    cual_es: "(cu(a|á)l es [el |la ]|cu(a|á)les son [los |las ]|c(o|ó)mo (va|está|marcha|se encuentra)[n] [el |la |los |las ])"
+  data:
+    - sentences:
+        - "[<dime> ]qué hora es[ ahora]"
+        - "<dime> la hora[ actual]"
+        - "<cual_es> hora"
+        - "hora actual"
+
+examples:
+  - ¿qué hora es?
+  - dime la hora
+
+response: |
+  {{ now().strftime("%I")|int }}:{{ now().strftime("%M %p") }}
+
+tests:
+  templates:
+    - sentences:
+        - "qué hora es"
+        - "dime la hora actual"
+        - "dime la hora"
+        - "dime qué hora es"
+        - "cuál es la hora"
+        - "hora actual"
+      response: 1:02 AM
+
+  examples:
+    - sentences:
+        - quiero saber qué hora es
+        - ¿me puedes decir la hora actual?
+        - la hora, por favor
+        - ¿qué hora es en este momento?
+        - ¿qué hora es actualmente?
+      response: 1:02 AM

@@ -2,4 +2,5 @@ from enum import Enum
 
 
 class Model(str, Enum):
-    ENGLISH_SMALL = "thenlper/gte-small"
+    ENGLISH = "intfloat/e5-small-v2"
+    MULTILINGUAL = "intfloat/multilingual-e5-small"

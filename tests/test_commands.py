@@ -4,9 +4,11 @@ from typing import Any, Dict, List
 
 
 import pytest
+import voluptuous as vol
 from yaml import safe_load
 from sentence_transformers import SentenceTransformer
 from jinja2 import BaseLoader, Environment, StrictUndefined
+from voluptuous.humanize import validate_with_humanized_errors
 
 from sentence_transformers_agent import Model, CommandMatcher, Command
 
@@ -17,12 +19,83 @@ _LOCAL_DIR = _REPO_DIR / "local"
 
 _TEST_DATETIME = datetime(year=2013, month=9, day=17, hour=1, minute=2)
 
+non_empty_str = vol.All(str, vol.Strip, vol.Length(min=1))
 
-@pytest.fixture(name="model", scope="session")
-def model_fixture() -> SentenceTransformer:
-    return SentenceTransformer(
-        Model.ENGLISH_SMALL.value, cache_folder=_LOCAL_DIR, local_files_only=True
-    )
+COMMAND_SCHEMA = vol.Schema(
+    {
+        vol.Required("language"): non_empty_str,
+        vol.Required("name"): non_empty_str,
+        vol.Required("description"): non_empty_str,
+        vol.Required("templates"): {
+            vol.Required("data"): [
+                {vol.Required("sentences"): vol.All([non_empty_str], vol.Length(min=1))}
+            ],
+            vol.Optional("expansion_rules"): {
+                # rule name
+                str: non_empty_str
+            },
+            vol.Optional("lists"): {
+                # list name
+                str: vol.Any(
+                    {
+                        # Fixed values
+                        vol.Required("values"): [
+                            vol.Any(
+                                vol.All(non_empty_str),
+                                {
+                                    vol.Required("in"): vol.All(non_empty_str),
+                                    vol.Required("out"): vol.Any(str, int),
+                                },
+                            )
+                        ]
+                    },
+                    {
+                        # Range of numbers
+                        vol.Required("range"): {
+                            vol.Required("from"): int,
+                            vol.Required("to"): int,
+                        }
+                    },
+                    {
+                        # Wildcard
+                        vol.Required("wildcard"): bool
+                    },
+                )
+            },
+        },
+        vol.Required("examples"): vol.All([non_empty_str], vol.Length(min=1)),
+        vol.Optional("response"): non_empty_str,
+        vol.Required("tests"): {
+            vol.Required("templates"): [
+                {
+                    vol.Required("sentences"): vol.All(
+                        [non_empty_str], vol.Length(min=1)
+                    ),
+                    vol.Optional("response"): non_empty_str,
+                }
+            ],
+            vol.Required("examples"): [
+                {
+                    vol.Required("sentences"): vol.All(
+                        [non_empty_str], vol.Length(min=1)
+                    ),
+                    vol.Optional("response"): non_empty_str,
+                }
+            ],
+        },
+    },
+    extra=vol.PREVENT_EXTRA,
+)
+
+
+@pytest.fixture(name="en_model", scope="session")
+def en_model_fixture() -> SentenceTransformer:
+    return SentenceTransformer(Model.ENGLISH.value, cache_folder=str(_LOCAL_DIR))
+
+
+@pytest.fixture(name="multilingual_model", scope="session")
+def multilingual_model_fixture() -> SentenceTransformer:
+    return SentenceTransformer(Model.MULTILINGUAL.value, cache_folder=str(_LOCAL_DIR))
 
 
 @pytest.fixture(name="env", scope="session")
@@ -31,34 +104,82 @@ def env_fixture() -> Environment:
 
 
 def render_response(response: str, env: Environment) -> str:
-    return env.from_string(response).render(now=lambda: _TEST_DATETIME)
+    return env.from_string(response).render(now=lambda: _TEST_DATETIME).strip()
 
 
-def test_commands(model: SentenceTransformer, env: Environment) -> None:
-    language = "en"
-    matcher = CommandMatcher(model)
+def test_validate() -> None:
+    for lang_commands_dir in _COMMANDS_DIR.iterdir():
+        if not lang_commands_dir.is_dir:
+            continue
 
-    lang_commands_dir = _COMMANDS_DIR / language
-    all_command_tests: Dict[str, List[Dict[str, Any]]] = {}
+        for command_path in lang_commands_dir.glob("*.yaml"):
+            with open(command_path, "r", encoding="utf-8") as command_file:
+                command_dict = safe_load(command_file)
 
-    for command_path in lang_commands_dir.glob("*.yaml"):
-        with open(command_path, "r", encoding="utf-8") as command_file:
-            command_dict = safe_load(command_file)
+            try:
+                validate_with_humanized_errors(command_dict, COMMAND_SCHEMA)
+            except vol.Error as err:
+                raise ValueError(command_path) from err
 
-        command = Command.from_dict(command_dict)
-        matcher.add(command)
 
-        all_command_tests[command.name] = command_dict["tests"]
+def test_commands(
+    en_model: SentenceTransformer,
+    multilingual_model: SentenceTransformer,
+    env: Environment,
+) -> None:
+    for lang_commands_dir in _COMMANDS_DIR.iterdir():
+        if not lang_commands_dir.is_dir:
+            continue
 
-    for command_name, command_tests in all_command_tests.items():
-        for command_test in command_tests:
-            expected_response = command_test.get("response")
-            for test_sentence in command_test["sentences"]:
-                result = matcher.match(test_sentence)
-                assert result is not None, test_sentence
-                assert result.command.name == command_name
+        language = lang_commands_dir.name
+        if language == "en":
+            model = en_model
+        else:
+            model = multilingual_model
 
-                if expected_response:
-                    assert result.command.response
-                    actual_response = render_response(result.command.response, env)
-                    assert expected_response == actual_response
+        matcher = CommandMatcher(model)
+        all_command_tests: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
+
+        for command_path in lang_commands_dir.glob("*.yaml"):
+            with open(command_path, "r", encoding="utf-8") as command_file:
+                command_dict = safe_load(command_file)
+
+            command = Command.from_dict(command_dict)
+            matcher.add(command)
+
+            all_command_tests[command.name] = command_dict["tests"]
+
+        for command_name, command_tests in all_command_tests.items():
+            for test_type, type_tests in command_tests.items():
+                for command_test in type_tests:
+                    expected_response = command_test.get("response")
+                    for test_sentence in command_test["sentences"]:
+                        error_info = f"test_sentence={test_sentence}, test_type={test_type}, command_name={command_name}, language={language}"
+
+                        result = matcher.match(test_sentence)
+                        assert (
+                            result is not None
+                        ), f"Command not recognized: {error_info}"
+                        assert (
+                            result.command.name == command_name
+                        ), f"Wrong command recognized. Expected {command_name}, got {result.command.name}: {error_info}"
+
+                        if test_type == "templates":
+                            assert (
+                                result.template_result is not None
+                            ), f"Expected template match, got examples: {error_info}"
+                        elif test_type == "examples":
+                            assert (
+                                result.template_result is None
+                            ), f"Expected examples match, got template: {error_info}"
+
+                        if expected_response:
+                            assert (
+                                result.command.response
+                            ), f"Expected response, got none: {error_info}"
+                            actual_response = render_response(
+                                result.command.response, env
+                            )
+                            assert (
+                                expected_response == actual_response
+                            ), f"Expected response '{expected_response}', got '{actual_response}': {error_info}"
