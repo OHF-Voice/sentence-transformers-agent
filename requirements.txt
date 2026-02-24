@@ -5,3 +5,4 @@ lingua-franca
 numpy
 jinja2
 voluptuous
+aiohttp
