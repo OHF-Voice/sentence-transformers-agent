@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -20,6 +21,14 @@ _LOCAL_DIR = _REPO_DIR / "local"
 _TEST_DATETIME = datetime(year=2013, month=9, day=17, hour=1, minute=2)
 
 non_empty_str = vol.All(str, vol.Strip, vol.Length(min=1))
+
+
+def is_json_serializable(value):
+    try:
+        json.dumps(value)
+    except (TypeError, ValueError):
+        raise vol.Invalid("Value is not JSON serializable")
+    return value
 
 
 def _require_templates_or_examples_and_matching_tests(cmd: dict) -> dict:
@@ -104,6 +113,40 @@ COMMAND_SCHEMA = vol.All(
                             vol.Optional("slot"): non_empty_str,
                         },
                     )
+                ],
+                vol.Length(min=1),
+            ),
+            vol.Optional("conditions"): vol.All(
+                [
+                    {
+                        vol.Required("name"): non_empty_str,
+                        vol.Required("check"): non_empty_str,
+                        vol.Required("fail_response"): non_empty_str,
+                    }
+                ],
+                vol.Length(1),
+            ),
+            vol.Optional("actions"): vol.All(
+                [
+                    {
+                        vol.Required("action"): non_empty_str,
+                        vol.Optional("target"): {
+                            vol.Optional("entity_id"): vol.Any(
+                                non_empty_str,
+                                vol.All([non_empty_str], vol.Length(min=1)),
+                            ),
+                            vol.Optional("area_id"): vol.Any(
+                                non_empty_str,
+                                vol.All([non_empty_str], vol.Length(min=1)),
+                            ),
+                            vol.Optional("floor_id"): vol.Any(
+                                non_empty_str,
+                                vol.All([non_empty_str], vol.Length(min=1)),
+                            ),
+                        },
+                        vol.Optional("data"): is_json_serializable,
+                        vol.Optional("response_variable"): non_empty_str,
+                    }
                 ],
                 vol.Length(min=1),
             ),
@@ -265,7 +308,10 @@ def test_commands(
                             actual_response = render_response(
                                 result.command.response,
                                 env,
-                                {"slots": actual_slots, "slots_text": actual_slots_text},
+                                {
+                                    "slots": actual_slots,
+                                    "slots_text": actual_slots_text,
+                                },
                             )
                             assert (
                                 expected_response == actual_response

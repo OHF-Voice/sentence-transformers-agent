@@ -4,7 +4,7 @@ import datetime
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Union
 from functools import partial
 
 import numpy as np
@@ -23,6 +23,40 @@ _LOGGER = logging.getLogger()
 
 
 @dataclass
+class CommandCondition:
+    name: str
+    check: str
+    fail_response: str
+
+
+@dataclass
+class CommandActionTarget:
+    entity_id: Optional[Union[str, List[str]]] = None
+    area_id: Optional[Union[str, List[str]]] = None
+    floor_id: Optional[Union[str, List[str]]] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        target_dict = {}
+        if self.entity_id:
+            target_dict["entity_id"] = self.entity_id
+
+        if self.area_id:
+            target_dict["area_id"] = self.area_id
+
+        if self.floor_id:
+            target_dict["floor_id"] = self.floor_id
+
+        return target_dict
+
+
+@dataclass
+class CommandAction:
+    action: str
+    target: Optional[CommandActionTarget] = None
+    data: Optional[Dict[str, Any]] = None
+
+
+@dataclass
 class Command:
     language: str
     name: str
@@ -31,6 +65,8 @@ class Command:
     templates: Optional[Intents] = None
     response: Optional[str] = None
     extractors: "Optional[List[Callable[[str, Dict[str, Any]]]]]" = None
+    conditions: Optional[List[CommandCondition]] = None
+    actions: Optional[List[CommandAction]] = None
 
     def add_templates(self, sentences: List[str]) -> "Command":
         self.templates = Intents(
@@ -93,6 +129,35 @@ class Command:
                             extractor_info=extractor_info,
                         )
                     )
+
+        conditions_list = command_dict.get("conditions")
+        if conditions_list:
+            command.conditions = []
+            for condition_dict in conditions_list:
+                command.conditions.append(
+                    CommandCondition(
+                        name=condition_dict["name"],
+                        check=condition_dict["check"],
+                        fail_response=condition_dict["fail_response"],
+                    )
+                )
+
+        actions_list = command_dict.get("actions")
+        if actions_list:
+            command.actions = []
+            for action_dict in actions_list:
+                action = CommandAction(
+                    action=action_dict["action"],
+                    data=action_dict.get("data"),
+                )
+                target_dict = action_dict.get("target")
+                if target_dict:
+                    action.target = CommandActionTarget(
+                        entity_id=target_dict.get("entity_id"),
+                        area_id=target_dict.get("area_id"),
+                        floor_id=target_dict.get("floor_id"),
+                    )
+                command.actions.append(action)
 
         return command
 

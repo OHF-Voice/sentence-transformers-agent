@@ -2,10 +2,12 @@ import asyncio
 import argparse
 import logging
 from collections import defaultdict
+from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
+from jinja2 import BaseLoader, Environment, StrictUndefined
 from wyoming.info import Attribution, Info, HandleModel, HandleProgram
 from wyoming.server import AsyncServer, AsyncEventHandler
 from wyoming.info import Describe
@@ -19,6 +21,7 @@ from sentence_transformers import SentenceTransformer
 from .const import Model
 from .command_matcher import CommandMatch, CommandMatcher, Command
 from .hass_api import HomeAssistant
+from .util import is_template_string
 
 _LOGGER = logging.getLogger()
 
@@ -188,28 +191,106 @@ class EventHandler(AsyncEventHandler):
 
         self.hass = hass
         self.loader = loader
+        self.env = Environment(loader=BaseLoader(), undefined=StrictUndefined)
 
     async def handle_event(self, event: Event) -> bool:
         if Transcript.is_type(event.type):
             transcript = Transcript.from_event(event)
             lang = transcript.language or "en"
             text = transcript.text or ""
-            _LOGGER.debug("Processing transcript with language '%s': %s", lang, text)
+
+            satellite_id: Optional[str] = None
+            if transcript.context:
+                satellite_id = transcript.context.get("satellite_id")
+
+            _LOGGER.debug(
+                "Processing transcript with language '%s': %s (satellite_id=%s)",
+                lang,
+                text,
+                satellite_id,
+            )
 
             result: Optional[CommandMatch] = None
+            response: Optional[str] = None
             if text:
                 matcher = self.loader.get_matcher(lang)
                 if matcher is not None:
                     result = matcher.match(transcript.text)
-                    _LOGGER.debug(result)
 
             if result is not None:
-                if result.command.response:
+                _LOGGER.debug("Matched command '%s'", result.command.name)
+
+                template_variables: Dict[str, Any] = {
+                    "slots": result.data or {},
+                    "slots_text": result.data_text or {},
+                }
+                if satellite_id:
+                    template_variables["satellite_id"] = satellite_id
+
+                checks_passed = True
+                if result.command.conditions:
+                    check_data: Dict[str, Any] = {}
+                    for condition in result.command.conditions:
+                        _LOGGER.debug("Checking condition '%s' in HA", condition.name)
+                        condition_result = await self.hass.render_template(
+                            condition.check, template_variables
+                        )
+                        if not bool(condition_result):
+                            _LOGGER.debug(
+                                "Command condition '%s' failed", condition.name
+                            )
+                            response = condition.fail_response
+                            checks_passed = False
+                            break
+
+                        if isinstance(condition_result, dict):
+                            check_data.update(condition_result)
+
+                    template_variables["checks"] = check_data
+                    _LOGGER.debug("Check data: %s", check_data)
+
+                if checks_passed and result.command.actions:
+                    for action in result.command.actions:
+                        domain, service = action.action.split(".", maxsplit=1)
+                        action_data: Dict[str, Any] = {}
+                        action_target: Dict[str, Any] = {}
+
+                        # NOTE: Templates here are rendered locally
+                        if action.data:
+                            action_data = self.render_templates_recursive(
+                                action.data, template_variables
+                            )
+
+                        if action.target:
+                            action_target = self.render_templates_recursive(
+                                action.target.to_dict(), template_variables
+                            )
+
+                        _LOGGER.debug(
+                            "Running action: %s with target=%s, data=%s",
+                            action.action,
+                            action_target,
+                            action_data,
+                        )
+                        action_result = await self.hass.trigger_service(
+                            domain,
+                            service,
+                            service_data=action_data,
+                            target=action_target,
+                        )
+                        if action_result:
+                            _LOGGER.debug("Action result: %s", action_result)
+
+                response = response or result.command.response
+                if response:
                     _LOGGER.debug("Rendering response template in HA")
-                    response = await self.hass.render_template(result.command.response)
+                    response = await self.hass.render_template(
+                        response, template_variables
+                    )
                 else:
                     response = "Done"
             else:
+                _LOGGER.debug("No match")
                 response = "Not recognized"
 
             await self.write_event(
@@ -250,6 +331,37 @@ class EventHandler(AsyncEventHandler):
             return True
 
         return True
+
+    def render_templates_recursive(
+        self, data: Any, variables: Mapping[str, Any]
+    ) -> Any:
+        # Template string handling
+        if isinstance(data, str) and is_template_string(data):
+            return self.render_template(data, variables)
+
+        # Mapping (dict-like)
+        if isinstance(data, Mapping):
+            return {
+                k: self.render_templates_recursive(v, variables)
+                for k, v in data.items()
+            }
+
+        # Sequence (but not str/bytes)
+        if isinstance(data, (list, tuple)):
+            rendered = [self.render_templates_recursive(v, variables) for v in data]
+            return rendered if isinstance(data, list) else tuple(rendered)
+
+        return data
+
+    def render_template(
+        self,
+        template: str,
+        variables: Optional[Mapping[str, Any]] = None,
+    ) -> str:
+        if variables is None:
+            variables = {}
+
+        return self.env.from_string(template).render(**variables).strip()
 
 
 if __name__ == "__main__":

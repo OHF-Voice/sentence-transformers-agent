@@ -1,0 +1,41 @@
+---
+language: en
+
+name: Media pause
+description: Pause playing media player
+
+templates:
+  data:
+    - sentences:
+        - "pause"
+        - "pause [the|my] (music|[tv] show[s]|media [player[s]])"
+
+examples:
+  - "pause"
+  - "pause the music"
+  - "pause TV"
+
+response: |
+  Paused.
+
+conditions:
+  - name: Playing
+    check: |
+      {{ { 'entity_id': 'media_player.home_assistant_voice_090087_media_player' } }}
+    fail_response: |
+      No media player is playing.
+
+actions:
+  - action: "media_player.media_pause"
+    target:
+      entity_id: "{{ checks.entity_id }}"
+
+tests:
+  templates:
+    - sentences:
+        - "pause"
+      response: "Paused."
+  examples:
+    - sentences:
+        - "the tv needs to be paused"
+      response: "Paused."

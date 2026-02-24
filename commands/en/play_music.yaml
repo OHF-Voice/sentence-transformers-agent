@@ -37,6 +37,26 @@ response: |
     Playing {{ slots.search_query }}.
   {% endif %}
 
+conditions:
+  - name: Music Assistant installed
+    check: |
+      {{ integration_entities('music_assistant') | count > 0 }}
+    fail_response: |
+      Music Assistant is not available.
+
+actions:
+  - action: "music_assistant.search"
+    data:
+      name: "{{ slots.search_query }}"
+      config_entry_id: "01K4TH3PY20N2BGA9BY6EM1SDB"
+      limit: 1
+    response_variable: "result"
+  # - if: "{{ result }}"
+  #   then:
+  #     - action: "media_player.play_media"
+  #   else:
+  #     set_converation_response: "No results from Music Assistant."
+
 tests:
   templates:
     - sentences:
