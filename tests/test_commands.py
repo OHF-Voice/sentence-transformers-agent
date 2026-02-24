@@ -22,90 +22,122 @@ _TEST_DATETIME = datetime(year=2013, month=9, day=17, hour=1, minute=2)
 non_empty_str = vol.All(str, vol.Strip, vol.Length(min=1))
 
 
-COMMAND_SCHEMA = vol.Schema(
-    {
-        vol.Required("language"): non_empty_str,
-        vol.Required("name"): non_empty_str,
-        vol.Required("description"): non_empty_str,
-        vol.Required("templates"): {
-            vol.Required("data"): [
-                {vol.Required("sentences"): vol.All([non_empty_str], vol.Length(min=1))}
-            ],
-            vol.Optional("expansion_rules"): {
-                # rule name
-                str: non_empty_str
+def _require_templates_or_examples_and_matching_tests(cmd: dict) -> dict:
+    has_templates = "templates" in cmd
+    has_examples = "examples" in cmd
+
+    if not (has_templates or has_examples):
+        raise vol.Invalid("At least one of 'templates' or 'examples' must be present.")
+
+    tests = cmd.get("tests") or {}
+    tests_has_templates = "templates" in tests
+    tests_has_examples = "examples" in tests
+
+    missing_in_tests = []
+    if has_templates and not tests_has_templates:
+        missing_in_tests.append("templates")
+    if has_examples and not tests_has_examples:
+        missing_in_tests.append("examples")
+
+    if missing_in_tests:
+        raise vol.Invalid(
+            f"'tests' must include the same section(s) as the command: missing {missing_in_tests}"
+        )
+
+    return cmd
+
+
+COMMAND_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            vol.Required("language"): non_empty_str,
+            vol.Required("name"): non_empty_str,
+            vol.Required("description"): non_empty_str,
+            vol.Optional("templates"): {
+                vol.Required("data"): [
+                    {
+                        vol.Required("sentences"): vol.All(
+                            [non_empty_str], vol.Length(min=1)
+                        )
+                    }
+                ],
+                vol.Optional("expansion_rules"): {
+                    # rule name
+                    str: non_empty_str
+                },
+                vol.Optional("lists"): {
+                    # list name
+                    str: vol.Any(
+                        {
+                            # Fixed values
+                            vol.Required("values"): [
+                                vol.Any(
+                                    vol.All(non_empty_str),
+                                    {
+                                        vol.Required("in"): vol.All(non_empty_str),
+                                        vol.Required("out"): vol.Any(str, int),
+                                    },
+                                )
+                            ]
+                        },
+                        {
+                            # Range of numbers
+                            vol.Required("range"): {
+                                vol.Required("from"): int,
+                                vol.Required("to"): int,
+                            }
+                        },
+                        {
+                            # Wildcard
+                            vol.Required("wildcard"): bool
+                        },
+                    )
+                },
             },
-            vol.Optional("lists"): {
-                # list name
-                str: vol.Any(
+            vol.Optional("examples"): vol.All([non_empty_str], vol.Length(min=1)),
+            vol.Optional("extractors"): vol.All(
+                [
+                    vol.Any(
+                        non_empty_str,
+                        {
+                            vol.Required("name"): non_empty_str,
+                            vol.Optional("slot"): non_empty_str,
+                        },
+                    )
+                ],
+                vol.Length(min=1),
+            ),
+            vol.Optional("response"): non_empty_str,
+            vol.Required("tests"): {
+                vol.Optional("templates"): [
                     {
-                        # Fixed values
-                        vol.Required("values"): [
-                            vol.Any(
-                                vol.All(non_empty_str),
-                                {
-                                    vol.Required("in"): vol.All(non_empty_str),
-                                    vol.Required("out"): vol.Any(str, int),
-                                },
-                            )
-                        ]
-                    },
+                        vol.Required("sentences"): vol.All(
+                            [non_empty_str], vol.Length(min=1)
+                        ),
+                        vol.Optional("response"): non_empty_str,
+                        vol.Optional("slots"): {
+                            # slot name
+                            str: vol.Any(str, int)
+                        },
+                    }
+                ],
+                vol.Optional("examples"): [
                     {
-                        # Range of numbers
-                        vol.Required("range"): {
-                            vol.Required("from"): int,
-                            vol.Required("to"): int,
-                        }
-                    },
-                    {
-                        # Wildcard
-                        vol.Required("wildcard"): bool
-                    },
-                )
+                        vol.Required("sentences"): vol.All(
+                            [non_empty_str], vol.Length(min=1)
+                        ),
+                        vol.Optional("response"): non_empty_str,
+                        vol.Optional("slots"): {
+                            # slot name
+                            str: vol.Any(str, int)
+                        },
+                    }
+                ],
             },
         },
-        vol.Required("examples"): vol.All([non_empty_str], vol.Length(min=1)),
-        vol.Optional("extractors"): vol.All(
-            [
-                vol.Any(
-                    non_empty_str,
-                    {
-                        vol.Required("name"): non_empty_str,
-                        vol.Optional("slot"): non_empty_str,
-                    },
-                )
-            ],
-            vol.Length(min=1),
-        ),
-        vol.Optional("response"): non_empty_str,
-        vol.Required("tests"): {
-            vol.Required("templates"): [
-                {
-                    vol.Required("sentences"): vol.All(
-                        [non_empty_str], vol.Length(min=1)
-                    ),
-                    vol.Optional("response"): non_empty_str,
-                    vol.Optional("slots"): {
-                        # slot name
-                        str: vol.Any(str, int)
-                    },
-                }
-            ],
-            vol.Required("examples"): [
-                {
-                    vol.Required("sentences"): vol.All(
-                        [non_empty_str], vol.Length(min=1)
-                    ),
-                    vol.Optional("response"): non_empty_str,
-                    vol.Optional("slots"): {
-                        # slot name
-                        str: vol.Any(str, int)
-                    },
-                }
-            ],
-        },
-    },
-    extra=vol.PREVENT_EXTRA,
+        extra=vol.PREVENT_EXTRA,
+    ),
+    _require_templates_or_examples_and_matching_tests,
 )
 
 
@@ -225,6 +257,7 @@ def test_commands(
 
                         # Check response.
                         # This is checked after slots because the response may use them.
+                        actual_slots_text = result.data_text or {}
                         if expected_response:
                             assert (
                                 result.command.response
@@ -232,7 +265,7 @@ def test_commands(
                             actual_response = render_response(
                                 result.command.response,
                                 env,
-                                {"slots": actual_slots},
+                                {"slots": actual_slots, "slots_text": actual_slots_text},
                             )
                             assert (
                                 expected_response == actual_response

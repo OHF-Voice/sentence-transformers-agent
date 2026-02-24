@@ -1,0 +1,52 @@
+---
+language: en
+
+name: Play music
+description: Search for music and play it on a media player
+
+templates:
+  lists:
+    search_query:
+      wildcard: true
+    media_class:
+      values:
+        - in: "artist"
+          out: "artist"
+        - in: "album"
+          out: "album"
+        - in: "(track|song)"
+          out: "track"
+        - in: "playlist"
+          out: "playlist"
+        - in: "podcast"
+          out: "podcast"
+        - in: "movie"
+          out: "movie"
+        - in: "[tv] show"
+          out: "tv_show"
+  data:
+    - sentences:
+        - "play [the] {media_class} {search_query}"
+        - "play [the] {search_query} {media_class}"
+        - "play {search_query}"
+
+response: |
+  {% if 'media_class' in slots_text %}
+    Playing {{ slots_text.media_class }} {{ slots.search_query }}.
+  {% else %}
+    Playing {{ slots.search_query }}.
+  {% endif %}
+
+tests:
+  templates:
+    - sentences:
+        - "Play The Beatles"
+      response: "Playing The Beatles."
+      slots:
+        search_query: "The Beatles"
+    - sentences:
+        - "Play the song When You Were Young"
+      response: "Playing song When You Were Young."
+      slots:
+        search_query: "When You Were Young"
+        media_class: "track"

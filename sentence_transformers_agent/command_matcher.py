@@ -30,7 +30,7 @@ class Command:
     description: Optional[str] = None
     templates: Optional[Intents] = None
     response: Optional[str] = None
-    extractors: "Optional[List[Callable[[str, Dict[str, Any]]]]" = None
+    extractors: "Optional[List[Callable[[str, Dict[str, Any]]]]]" = None
 
     def add_templates(self, sentences: List[str]) -> "Command":
         self.templates = Intents(
@@ -101,6 +101,7 @@ class Command:
 class CommandMatch:
     command: Command
     data: Optional[Dict[str, Any]] = None
+    data_text: Optional[Dict[str, str]] = None
     template_result: Optional[RecognizeResult] = None
 
 
@@ -153,6 +154,7 @@ class CommandMatcher:
                 return CommandMatch(
                     command,
                     data={e.name: e.value for e in intent_result.entities_list},
+                    data_text={e.name: e.text for e in intent_result.entities_list},
                     template_result=intent_result,
                 )
 
