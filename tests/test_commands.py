@@ -1,6 +1,6 @@
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 
 import pytest
@@ -20,6 +20,7 @@ _LOCAL_DIR = _REPO_DIR / "local"
 _TEST_DATETIME = datetime(year=2013, month=9, day=17, hour=1, minute=2)
 
 non_empty_str = vol.All(str, vol.Strip, vol.Length(min=1))
+
 
 COMMAND_SCHEMA = vol.Schema(
     {
@@ -64,6 +65,18 @@ COMMAND_SCHEMA = vol.Schema(
             },
         },
         vol.Required("examples"): vol.All([non_empty_str], vol.Length(min=1)),
+        vol.Optional("extractors"): vol.All(
+            [
+                vol.Any(
+                    non_empty_str,
+                    {
+                        vol.Required("name"): non_empty_str,
+                        vol.Optional("slot"): non_empty_str,
+                    },
+                )
+            ],
+            vol.Length(min=1),
+        ),
         vol.Optional("response"): non_empty_str,
         vol.Required("tests"): {
             vol.Required("templates"): [
@@ -72,6 +85,10 @@ COMMAND_SCHEMA = vol.Schema(
                         [non_empty_str], vol.Length(min=1)
                     ),
                     vol.Optional("response"): non_empty_str,
+                    vol.Optional("slots"): {
+                        # slot name
+                        str: vol.Any(str, int)
+                    },
                 }
             ],
             vol.Required("examples"): [
@@ -80,6 +97,10 @@ COMMAND_SCHEMA = vol.Schema(
                         [non_empty_str], vol.Length(min=1)
                     ),
                     vol.Optional("response"): non_empty_str,
+                    vol.Optional("slots"): {
+                        # slot name
+                        str: vol.Any(str, int)
+                    },
                 }
             ],
         },
@@ -90,12 +111,16 @@ COMMAND_SCHEMA = vol.Schema(
 
 @pytest.fixture(name="en_model", scope="session")
 def en_model_fixture() -> SentenceTransformer:
-    return SentenceTransformer(Model.ENGLISH.value, cache_folder=str(_LOCAL_DIR))
+    return SentenceTransformer(
+        Model.ENGLISH.value, cache_folder=str(_LOCAL_DIR), local_files_only=True
+    )
 
 
 @pytest.fixture(name="multilingual_model", scope="session")
 def multilingual_model_fixture() -> SentenceTransformer:
-    return SentenceTransformer(Model.MULTILINGUAL.value, cache_folder=str(_LOCAL_DIR))
+    return SentenceTransformer(
+        Model.MULTILINGUAL.value, cache_folder=str(_LOCAL_DIR), local_files_only=True
+    )
 
 
 @pytest.fixture(name="env", scope="session")
@@ -103,8 +128,16 @@ def env_fixture() -> Environment:
     return Environment(loader=BaseLoader(), undefined=StrictUndefined)
 
 
-def render_response(response: str, env: Environment) -> str:
-    return env.from_string(response).render(now=lambda: _TEST_DATETIME).strip()
+def render_response(
+    response: str, env: Environment, variables: Optional[Dict[str, Any]] = None
+) -> str:
+    if variables is None:
+        variables = {}
+
+    # Fixed datetime for testing
+    variables["now"] = lambda: _TEST_DATETIME
+
+    return env.from_string(response).render(**variables).strip()
 
 
 def test_validate() -> None:
@@ -153,6 +186,8 @@ def test_commands(
             for test_type, type_tests in command_tests.items():
                 for command_test in type_tests:
                     expected_response = command_test.get("response")
+                    expected_slots = command_test.get("slots")
+
                     for test_sentence in command_test["sentences"]:
                         error_info = f"test_sentence={test_sentence}, test_type={test_type}, command_name={command_name}, language={language}"
 
@@ -164,6 +199,7 @@ def test_commands(
                             result.command.name == command_name
                         ), f"Wrong command recognized. Expected {command_name}, got {result.command.name}: {error_info}"
 
+                        # Check strict vs. fuzzy
                         if test_type == "templates":
                             assert (
                                 result.template_result is not None
@@ -173,13 +209,35 @@ def test_commands(
                                 result.template_result is None
                             ), f"Expected examples match, got template: {error_info}"
 
+                        # Check slots
+                        actual_slots = result.data or {}
+                        if expected_slots:
+                            assert (
+                                actual_slots
+                            ), f"Expected slots, but got none: {error_info}"
+                            assert (
+                                expected_slots == actual_slots
+                            ), f"Slots don't match: {error_info}"
+                        else:
+                            assert (
+                                not result.data
+                            ), f"Command has slots, but they are not checked in test: {error_info}"
+
+                        # Check response.
+                        # This is checked after slots because the response may use them.
                         if expected_response:
                             assert (
                                 result.command.response
                             ), f"Expected response, got none: {error_info}"
                             actual_response = render_response(
-                                result.command.response, env
+                                result.command.response,
+                                env,
+                                {"slots": actual_slots},
                             )
                             assert (
                                 expected_response == actual_response
                             ), f"Expected response '{expected_response}', got '{actual_response}': {error_info}"
+                        else:
+                            assert (
+                                not result.command.response
+                            ), f"Command has response, but it is not checked in test: {error_info}"

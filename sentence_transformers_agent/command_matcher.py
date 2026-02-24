@@ -1,12 +1,25 @@
+"""Command matcher that uses both HassIL templates (strict) and sentence transformers (fuzzy)."""
+
+import datetime
+import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Optional, List, Dict, Any
+from functools import partial
 
 import numpy as np
+import lingua_franca
+from lingua_franca.parse import extract_duration, extract_number
 from sentence_transformers import SentenceTransformer
 from hassil import recognize_best, RecognizeResult
 from hassil.intents import Intents, Intent, IntentData
 
 _THRESHOLD = 0.85
+
+_LOGGER = logging.getLogger()
+
+# for module in ("sentence_transformers", "transformers", "torch"):
+#     logging.getLogger(module).setLevel(logging.WARNING)
 
 
 @dataclass
@@ -17,6 +30,7 @@ class Command:
     description: Optional[str] = None
     templates: Optional[Intents] = None
     response: Optional[str] = None
+    extractors: "Optional[List[Callable[[str, Dict[str, Any]]]]" = None
 
     def add_templates(self, sentences: List[str]) -> "Command":
         self.templates = Intents(
@@ -50,6 +64,35 @@ class Command:
                     **templates_outer_dict,
                 }
             )
+
+        extractors_list = command_dict.get("extractors")
+        if extractors_list:
+            for extractor_info in extractors_list:
+                if isinstance(extractor_info, str):
+                    extractor_info = {"name": extractor_info}
+
+                extractor_name = extractor_info["name"]
+                if extractor_name not in ("number", "hours_minutes_seconds"):
+                    _LOGGER.warning("Extractor not recognized: %s", extractor_name)
+                    continue
+
+                if command.extractors is None:
+                    command.extractors = []
+
+                if extractor_name == "number":
+                    command.extractors.append(
+                        partial(
+                            parse_number, command=command, extractor_info=extractor_info
+                        )
+                    )
+                elif extractor_name == "hours_minutes_seconds":
+                    command.extractors.append(
+                        partial(
+                            parse_duration,
+                            command=command,
+                            extractor_info=extractor_info,
+                        )
+                    )
 
         return command
 
@@ -132,13 +175,83 @@ class CommandMatcher:
         best_score = float(sims[best_idx])
         if best_score < threshold:
             # Below threshold
+            _LOGGER.debug(
+                "Command was below threshold: text=%s, score=%s, threshold=%s",
+                text,
+                best_score,
+                threshold,
+            )
             return None
 
         best_command = self.centroid_commands[best_idx]
 
-        return CommandMatch(best_command)
+        # Run extractors
+        best_command_data: Dict[str, Any] = {}
+        if best_command.extractors:
+            for extractor_func in best_command.extractors:
+                best_command_data = extractor_func(text=text, data=best_command_data)
+
+        return CommandMatch(best_command, data=best_command_data)
 
 
 def l2_normalize(x: np.ndarray, axis: int = -1, eps: float = 1e-12) -> np.ndarray:
     norm = np.linalg.norm(x, axis=axis, keepdims=True)
     return x / np.maximum(norm, eps)
+
+
+_LOADED_LANGS = set()
+
+
+def parse_duration(
+    text: str,
+    data: Dict[str, Any],
+    command: Command,
+    extractor_info: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Parse duration from text using lingua_franca."""
+    language = command.language
+    if language not in _LOADED_LANGS:
+        lingua_franca.load_language(language)
+        _LOADED_LANGS.add(language)
+
+    # Hack because lingua_franca fails on "twenty-five"
+    text = text.replace("-", " ")
+
+    result = extract_duration(text, lang=language)
+    if result and result[0]:
+        duration: datetime.timedelta = result[0]
+        total_seconds = int(duration.total_seconds())
+        hours, remainder = divmod(total_seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+
+        if hours > 0:
+            data["hours"] = hours
+
+        if minutes > 0:
+            data["minutes"] = minutes
+
+        if seconds > 0:
+            data["seconds"] = seconds
+
+    return data
+
+
+def parse_number(
+    text: str,
+    data: Dict[str, Any],
+    command: Command,
+    extractor_info: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Parse number from text using lingua_franca."""
+    language = command.language
+    if language not in _LOADED_LANGS:
+        lingua_franca.load_language(language)
+        _LOADED_LANGS.add(language)
+
+    result = extract_number(text, lang=language)
+    if result is False:
+        return data
+
+    slot_name = extractor_info.get("slot", "number")
+
+    return {**data, slot_name: result}
