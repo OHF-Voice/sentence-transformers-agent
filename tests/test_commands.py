@@ -62,6 +62,7 @@ COMMAND_SCHEMA = vol.All(
             vol.Required("language"): non_empty_str,
             vol.Required("name"): non_empty_str,
             vol.Required("description"): non_empty_str,
+            vol.Optional("enabled"): bool,
             vol.Optional("templates"): {
                 vol.Required("data"): [
                     {

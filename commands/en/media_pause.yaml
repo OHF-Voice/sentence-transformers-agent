@@ -21,7 +21,33 @@ response: |
 checks:
   - name: Playing
     check: |
-      {{ { 'entity_id': 'media_player.home_assistant_voice_090087_media_player' } }}
+      {% set playing_players = [] %}
+      {% if (satellite_id is defined) and satellite_id %}
+        {% set playing_players = device_entities(device_id(satellite_id))
+          | expand
+          | selectattr('entity_id', 'match', '^media_player\.')
+          | selectattr('state', 'eq', 'playing')
+          | sort(attribute='last_changed', reverse=True)
+          | list
+        %}
+        {% if not playing_players %}
+          {% set playing_players = area_entities(area_id(satellite_id))
+            | expand
+            | selectattr('entity_id', 'match', '^media_player\.')
+            | selectattr('state', 'eq', 'playing')
+            | sort(attribute='last_changed', reverse=True)
+            | list
+          %}
+        {% endif %}
+      {% endif %}
+      {% if not playing_players %}
+        {% set playing_players = states.media_player
+          | selectattr('state', 'eq', 'playing')
+          | sort(attribute='last_changed', reverse=True)
+          | list
+        %}
+      {% endif %}
+      {{ playing_players[0].entity_id if playing_players else '' }}
     fail_response: |
       No media player is playing.
 

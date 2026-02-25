@@ -128,6 +128,10 @@ class CommandLoader:
                 with open(command_path, "r", encoding="utf-8") as command_file:
                     command_dict = yaml.safe_load(command_file)
 
+                if not command_dict.get("enabled", True):
+                    _LOGGER.debug("Skipping disabled command file: %s", command_path)
+                    continue
+
                 matcher.add(Command.from_dict(command_dict))
 
         self.matchers[language] = matcher
@@ -195,6 +199,14 @@ class EventHandler(AsyncEventHandler):
         self.env = NativeEnvironment(loader=BaseLoader(), undefined=StrictUndefined)
 
     async def handle_event(self, event: Event) -> bool:
+        try:
+            return await self._handle_event(event)
+        except Exception:
+            _LOGGER.error("Unexpected error handling event: %s", event)
+
+        return False
+
+    async def _handle_event(self, event: Event) -> bool:
         if Transcript.is_type(event.type):
             transcript = Transcript.from_event(event)
             lang = transcript.language or "en"
@@ -236,7 +248,7 @@ class EventHandler(AsyncEventHandler):
                 if result.command.checks:
                     check_data: Dict[str, Any] = {}
                     for check in result.command.checks:
-                        _LOGGER.debug("Checking check '%s' in HA", check.name)
+                        _LOGGER.debug("Running check '%s' in HA", check.name)
                         check_result = await self.hass.render_template(
                             check.check, template_variables
                         )
@@ -302,6 +314,8 @@ class EventHandler(AsyncEventHandler):
             await self.write_event(
                 Handled(response, context=transcript.context).event()
             )
+
+            _LOGGER.debug("Sent response: %s", response)
 
             return True
 

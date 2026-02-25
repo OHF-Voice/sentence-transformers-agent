@@ -3,6 +3,7 @@ language: en
 
 name: Play music
 description: Search for music and play it on a media player
+enabled: false
 
 templates:
   lists:
