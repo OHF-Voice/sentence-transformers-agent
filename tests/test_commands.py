@@ -1,13 +1,13 @@
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 import pytest
-from sentence_transformers import SentenceTransformer
 from jinja2 import BaseLoader, Environment, StrictUndefined
+from sentence_transformers import SentenceTransformer
 from yaml import safe_load
 
-from sentence_transformers_agent import Model, CommandMatcher, Command
+from sentence_transformers_agent import Command, CommandMatcher, Model
 
 _TESTS_DIR = Path(__file__).parent
 _REPO_DIR = _TESTS_DIR.parent
@@ -20,14 +20,18 @@ _TEST_DATETIME = datetime(year=2013, month=9, day=17, hour=1, minute=2)
 @pytest.fixture(name="en_model", scope="session")
 def en_model_fixture(pytestconfig) -> SentenceTransformer:
     return SentenceTransformer(
-        Model.ENGLISH.value, cache_folder=str(_LOCAL_DIR), local_files_only=pytestconfig.option.local_files_only
+        Model.ENGLISH.value,
+        cache_folder=str(_LOCAL_DIR),
+        local_files_only=pytestconfig.option.local_files_only,
     )
 
 
 @pytest.fixture(name="multilingual_model", scope="session")
 def multilingual_model_fixture(pytestconfig) -> SentenceTransformer:
     return SentenceTransformer(
-        Model.MULTILINGUAL.value, cache_folder=str(_LOCAL_DIR), local_files_only=pytestconfig.option.local_files_only
+        Model.MULTILINGUAL.value,
+        cache_folder=str(_LOCAL_DIR),
+        local_files_only=pytestconfig.option.local_files_only,
     )
 
 
@@ -54,25 +58,33 @@ def load_command_tests():
             continue
 
         language = lang_commands_dir.name
-        model_value = Model.ENGLISH.value if language == "en" else Model.MULTILINGUAL.value
+        model_value = (
+            Model.ENGLISH.value if language == "en" else Model.MULTILINGUAL.value
+        )
 
         for command_path in sorted(lang_commands_dir.glob("*.yaml")):
             with open(command_path, "r", encoding="utf-8") as command_file:
                 command_dict = safe_load(command_file)
 
             command = Command.from_dict(command_dict)
-            tests.append({
-                "language": language,
-                "model_value": model_value,
-                "command_path": command_path,
-                "command_name": command.name,
-                "command_dict": command_dict,
-                "tests": command_dict.get("tests", {}),
-            })
+            tests.append(
+                {
+                    "language": language,
+                    "model_value": model_value,
+                    "command_path": command_path,
+                    "command_name": command.name,
+                    "command_dict": command_dict,
+                    "tests": command_dict.get("tests", {}),
+                }
+            )
     return tests
 
 
-@pytest.mark.parametrize("test_data", load_command_tests(), ids=lambda t: f"{t['language']}_{t['command_path'].stem}")
+@pytest.mark.parametrize(
+    "test_data",
+    load_command_tests(),
+    ids=lambda t: f"{t['language']}_{t['command_path'].stem}",
+)
 def test_commands(
     test_data: Dict[str, Any],
     en_model: SentenceTransformer,
@@ -98,9 +110,7 @@ def test_commands(
                 error_info = f"test_sentence={test_sentence}, test_type={test_type}, command_name={command_name}, language={language}"
 
                 result = matcher.match(test_sentence)
-                assert (
-                    result is not None
-                ), f"Command not recognized: {error_info}"
+                assert result is not None, f"Command not recognized: {error_info}"
                 assert (
                     result.command.name == command_name
                 ), f"Wrong command recognized. Expected {command_name}, got {result.command.name}: {error_info}"
@@ -116,9 +126,7 @@ def test_commands(
 
                 actual_slots = result.data or {}
                 if expected_slots:
-                    assert (
-                        actual_slots
-                    ), f"Expected slots, but got none: {error_info}"
+                    assert actual_slots, f"Expected slots, but got none: {error_info}"
                     assert (
                         expected_slots == actual_slots
                     ), f"Slots don't match: {error_info}"

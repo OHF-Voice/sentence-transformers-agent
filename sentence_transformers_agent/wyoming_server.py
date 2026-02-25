@@ -1,5 +1,5 @@
-import asyncio
 import argparse
+import asyncio
 import logging
 from collections import defaultdict
 from collections.abc import Mapping
@@ -7,20 +7,18 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
+import yaml
 from jinja2 import BaseLoader, StrictUndefined
 from jinja2.nativetypes import NativeEnvironment
-from wyoming.info import Attribution, Info, HandleModel, HandleProgram
-from wyoming.server import AsyncServer, AsyncEventHandler
-from wyoming.info import Describe
+from sentence_transformers import SentenceTransformer
+from wyoming.asr import Transcript
 from wyoming.event import Event
 from wyoming.handle import Handled
-from wyoming.asr import Transcript
+from wyoming.info import Attribution, Describe, HandleModel, HandleProgram, Info
+from wyoming.server import AsyncEventHandler, AsyncServer
 
-import yaml
-from sentence_transformers import SentenceTransformer
-
+from .command_matcher import Command, CommandMatch, CommandMatcher
 from .const import Model
-from .command_matcher import CommandMatch, CommandMatcher, Command
 from .hass_api import HomeAssistant
 from .util import is_template_string
 
@@ -290,14 +288,14 @@ class EventHandler(AsyncEventHandler):
                             action_target,
                             action_data,
                         )
-                        action_result = await self.hass.trigger_service(
+
+                        # TODO: handle responses
+                        await self.hass.trigger_service(
                             domain,
                             service,
                             service_data=action_data,
                             target=action_target,
                         )
-                        if action_result:
-                            _LOGGER.debug("Action result: %s", action_result)
 
                 response = response or result.command.response
                 if response:

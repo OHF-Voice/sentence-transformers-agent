@@ -1,4 +1,4 @@
-from typing import Any, Optional, Dict
+from typing import Any, Dict, Optional
 
 from aiohttp import ClientSession
 
@@ -14,7 +14,7 @@ class HomeAssistant:
 
     async def render_template(
         self, template: str, variables: Optional[Dict[str, Any]] = None
-    ) -> None:
+    ) -> Any:
         current_id = 0
 
         def next_id() -> int:

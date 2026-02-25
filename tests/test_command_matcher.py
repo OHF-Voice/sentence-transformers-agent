@@ -1,10 +1,9 @@
 from pathlib import Path
 
-
 import pytest
 from sentence_transformers import SentenceTransformer
 
-from sentence_transformers_agent import Model, CommandMatcher, Command
+from sentence_transformers_agent import Command, CommandMatcher, Model
 
 _TESTS_DIR = Path(__file__).parent
 _REPO_DIR = _TESTS_DIR.parent
@@ -14,7 +13,9 @@ _LOCAL_DIR = _REPO_DIR / "local"
 @pytest.fixture(name="model", scope="session")
 def model_fixture(pytestconfig) -> SentenceTransformer:
     return SentenceTransformer(
-        Model.ENGLISH.value, cache_folder=str(_LOCAL_DIR), local_files_only=pytestconfig.option.local_files_only
+        Model.ENGLISH.value,
+        cache_folder=str(_LOCAL_DIR),
+        local_files_only=pytestconfig.option.local_files_only,
     )
 
 

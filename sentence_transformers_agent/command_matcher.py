@@ -4,15 +4,15 @@ import datetime
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Optional, List, Dict, Any, Union
 from functools import partial
+from typing import Any, Dict, List, Optional, Union
 
-import numpy as np
 import lingua_franca
+import numpy as np
+from hassil import RecognizeResult, recognize_best
+from hassil.intents import Intent, IntentData, Intents
 from lingua_franca.parse import extract_duration, extract_number
 from sentence_transformers import SentenceTransformer
-from hassil import recognize_best, RecognizeResult
-from hassil.intents import Intents, Intent, IntentData
 
 _THRESHOLD = 0.85
 
@@ -64,7 +64,7 @@ class Command:
     description: Optional[str] = None
     templates: Optional[Intents] = None
     response: Optional[str] = None
-    extractors: "Optional[List[Callable[[str, Dict[str, Any]]]]]" = None
+    extractors: "Optional[List[Callable[[str], Dict[str, Any]]]]" = None
     checks: Optional[List[CommandCheck]] = None
     actions: Optional[List[CommandAction]] = None
 

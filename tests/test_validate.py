@@ -1,17 +1,13 @@
 import json
 from pathlib import Path
 
-import pytest
 import voluptuous as vol
-from yaml import safe_load
 from voluptuous.humanize import validate_with_humanized_errors
-
-from sentence_transformers_agent import Model, CommandMatcher, Command
+from yaml import safe_load
 
 _TESTS_DIR = Path(__file__).parent
 _REPO_DIR = _TESTS_DIR.parent
 _COMMANDS_DIR = _REPO_DIR / "commands"
-_LOCAL_DIR = _REPO_DIR / "local"
 
 non_empty_str = vol.All(str, vol.Strip, vol.Length(min=1))
 
@@ -19,8 +15,8 @@ non_empty_str = vol.All(str, vol.Strip, vol.Length(min=1))
 def is_json_serializable(value):
     try:
         json.dumps(value)
-    except (TypeError, ValueError):
-        raise vol.Invalid("Value is not JSON serializable")
+    except (TypeError, ValueError) as err:
+        raise vol.Invalid("Value is not JSON serializable") from err
     return value
 
 
@@ -180,7 +176,7 @@ COMMAND_SCHEMA = vol.All(
 
 def test_validate() -> None:
     for lang_commands_dir in _COMMANDS_DIR.iterdir():
-        if not lang_commands_dir.is_dir:
+        if not lang_commands_dir.is_dir():
             continue
 
         for command_path in lang_commands_dir.glob("*.yaml"):
@@ -188,6 +184,6 @@ def test_validate() -> None:
                 command_dict = safe_load(command_file)
 
             try:
-                validate_with_humanized_errors(command_dict, COMMAND_SCHEMA)
+                validate_with_humanized_errors(command_dict, COMMAND_SCHEMA.schema)
             except vol.Error as err:
                 raise ValueError(command_path) from err
