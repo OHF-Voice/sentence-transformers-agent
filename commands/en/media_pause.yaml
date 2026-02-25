@@ -18,7 +18,7 @@ examples:
 response: |
   Paused.
 
-conditions:
+checks:
   - name: Playing
     check: |
       {{ { 'entity_id': 'media_player.home_assistant_voice_090087_media_player' } }}

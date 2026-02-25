@@ -6,3 +6,4 @@ numpy
 jinja2
 voluptuous
 aiohttp
+wyoming

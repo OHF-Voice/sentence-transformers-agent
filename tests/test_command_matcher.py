@@ -14,7 +14,7 @@ _LOCAL_DIR = _REPO_DIR / "local"
 @pytest.fixture(name="model", scope="session")
 def model_fixture() -> SentenceTransformer:
     return SentenceTransformer(
-        Model.ENGLISH_SMALL.value, cache_folder=_LOCAL_DIR, local_files_only=True
+        Model.ENGLISH.value, cache_folder=str(_LOCAL_DIR), local_files_only=True
     )
 
 

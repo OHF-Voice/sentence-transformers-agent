@@ -23,7 +23,7 @@ _LOGGER = logging.getLogger()
 
 
 @dataclass
-class CommandCondition:
+class CommandCheck:
     name: str
     check: str
     fail_response: str
@@ -65,7 +65,7 @@ class Command:
     templates: Optional[Intents] = None
     response: Optional[str] = None
     extractors: "Optional[List[Callable[[str, Dict[str, Any]]]]]" = None
-    conditions: Optional[List[CommandCondition]] = None
+    checks: Optional[List[CommandCheck]] = None
     actions: Optional[List[CommandAction]] = None
 
     def add_templates(self, sentences: List[str]) -> "Command":
@@ -130,15 +130,15 @@ class Command:
                         )
                     )
 
-        conditions_list = command_dict.get("conditions")
-        if conditions_list:
-            command.conditions = []
-            for condition_dict in conditions_list:
-                command.conditions.append(
-                    CommandCondition(
-                        name=condition_dict["name"],
-                        check=condition_dict["check"],
-                        fail_response=condition_dict["fail_response"],
+        checks_list = command_dict.get("checks")
+        if checks_list:
+            command.checks = []
+            for check_dict in checks_list:
+                command.checks.append(
+                    CommandCheck(
+                        name=check_dict["name"],
+                        check=check_dict["check"],
+                        fail_response=check_dict["fail_response"],
                     )
                 )
 

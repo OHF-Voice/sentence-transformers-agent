@@ -116,7 +116,7 @@ COMMAND_SCHEMA = vol.All(
                 ],
                 vol.Length(min=1),
             ),
-            vol.Optional("conditions"): vol.All(
+            vol.Optional("checks"): vol.All(
                 [
                     {
                         vol.Required("name"): non_empty_str,

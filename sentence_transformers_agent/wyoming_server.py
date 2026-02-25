@@ -7,7 +7,8 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-from jinja2 import BaseLoader, Environment, StrictUndefined
+from jinja2 import BaseLoader, StrictUndefined
+from jinja2.nativetypes import NativeEnvironment
 from wyoming.info import Attribution, Info, HandleModel, HandleProgram
 from wyoming.server import AsyncServer, AsyncEventHandler
 from wyoming.info import Describe
@@ -191,7 +192,7 @@ class EventHandler(AsyncEventHandler):
 
         self.hass = hass
         self.loader = loader
-        self.env = Environment(loader=BaseLoader(), undefined=StrictUndefined)
+        self.env = NativeEnvironment(loader=BaseLoader(), undefined=StrictUndefined)
 
     async def handle_event(self, event: Event) -> bool:
         if Transcript.is_type(event.type):
@@ -218,7 +219,11 @@ class EventHandler(AsyncEventHandler):
                     result = matcher.match(transcript.text)
 
             if result is not None:
-                _LOGGER.debug("Matched command '%s'", result.command.name)
+                _LOGGER.debug(
+                    "Matched command '%s' (%s)",
+                    result.command.name,
+                    "strict" if result.template_result else "fuzzy",
+                )
 
                 template_variables: Dict[str, Any] = {
                     "slots": result.data or {},
@@ -228,23 +233,24 @@ class EventHandler(AsyncEventHandler):
                     template_variables["satellite_id"] = satellite_id
 
                 checks_passed = True
-                if result.command.conditions:
+                if result.command.checks:
                     check_data: Dict[str, Any] = {}
-                    for condition in result.command.conditions:
-                        _LOGGER.debug("Checking condition '%s' in HA", condition.name)
-                        condition_result = await self.hass.render_template(
-                            condition.check, template_variables
+                    for check in result.command.checks:
+                        _LOGGER.debug("Checking check '%s' in HA", check.name)
+                        check_result = await self.hass.render_template(
+                            check.check, template_variables
                         )
-                        if not bool(condition_result):
-                            _LOGGER.debug(
-                                "Command condition '%s' failed", condition.name
-                            )
-                            response = condition.fail_response
+                        if isinstance(check_result, str):
+                            check_result = check_result.strip()
+
+                        if not bool(check_result):
+                            _LOGGER.debug("Command check '%s' failed", check.name)
+                            response = check.fail_response
                             checks_passed = False
                             break
 
-                        if isinstance(condition_result, dict):
-                            check_data.update(condition_result)
+                        if isinstance(check_result, dict):
+                            check_data.update(check_result)
 
                     template_variables["checks"] = check_data
                     _LOGGER.debug("Check data: %s", check_data)
@@ -357,11 +363,15 @@ class EventHandler(AsyncEventHandler):
         self,
         template: str,
         variables: Optional[Mapping[str, Any]] = None,
-    ) -> str:
+    ) -> Any:
         if variables is None:
             variables = {}
 
-        return self.env.from_string(template).render(**variables).strip()
+        result = self.env.from_string(template).render(**variables)
+        if isinstance(result, str):
+            result = result.strip()
+
+        return result
 
 
 if __name__ == "__main__":
