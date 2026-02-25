@@ -34,7 +34,7 @@ response: |
 tests:
   templates:
     - sentences:
-        - resumed timer
+        - resume timer
       response: "Timer resumed."
 
   examples:

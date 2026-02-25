@@ -11,6 +11,7 @@ templates:
 
 examples:
   - pause timer
+  - suspend timer
 
 checks:
   - name: Find timer
