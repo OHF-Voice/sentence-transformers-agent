@@ -1,0 +1,43 @@
+---
+language: en
+
+name: Timer resume
+description: Resume a paused timer
+
+templates:
+  data:
+    - sentences:
+        - "resume [the|my] timer"
+
+examples:
+  - resume timer
+  - continue timer
+
+checks:
+  - name: Find timer
+    check: |
+      {% set timer_id = states.timer | selectattr('state', 'eq', 'paused') | map(attribute='entity_id') | first %}
+      {% if timer_id %}
+        {{ { 'timer_id': timer_id } }}
+      {% endif %}
+    fail_response: "No paused timers."
+
+actions:
+  - action: timer.start
+    target:
+      entity_id: "{{ checks.timer_id }}"
+
+
+response: |
+  Timer resumed.
+
+tests:
+  templates:
+    - sentences:
+        - resumed timer
+      response: "Timer resumed."
+
+  examples:
+    - sentences:
+        - Continue the timer.
+      response: "Timer resumed."
