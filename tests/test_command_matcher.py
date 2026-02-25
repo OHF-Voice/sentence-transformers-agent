@@ -12,9 +12,9 @@ _LOCAL_DIR = _REPO_DIR / "local"
 
 
 @pytest.fixture(name="model", scope="session")
-def model_fixture() -> SentenceTransformer:
+def model_fixture(pytestconfig) -> SentenceTransformer:
     return SentenceTransformer(
-        Model.ENGLISH.value, cache_folder=str(_LOCAL_DIR), local_files_only=True
+        Model.ENGLISH.value, cache_folder=str(_LOCAL_DIR), local_files_only=pytestconfig.option.local_files_only
     )
 
 

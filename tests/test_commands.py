@@ -18,16 +18,16 @@ _TEST_DATETIME = datetime(year=2013, month=9, day=17, hour=1, minute=2)
 
 
 @pytest.fixture(name="en_model", scope="session")
-def en_model_fixture() -> SentenceTransformer:
+def en_model_fixture(pytestconfig) -> SentenceTransformer:
     return SentenceTransformer(
-        Model.ENGLISH.value, cache_folder=str(_LOCAL_DIR), local_files_only=True
+        Model.ENGLISH.value, cache_folder=str(_LOCAL_DIR), local_files_only=pytestconfig.option.local_files_only
     )
 
 
 @pytest.fixture(name="multilingual_model", scope="session")
-def multilingual_model_fixture() -> SentenceTransformer:
+def multilingual_model_fixture(pytestconfig) -> SentenceTransformer:
     return SentenceTransformer(
-        Model.MULTILINGUAL.value, cache_folder=str(_LOCAL_DIR), local_files_only=True
+        Model.MULTILINGUAL.value, cache_folder=str(_LOCAL_DIR), local_files_only=pytestconfig.option.local_files_only
     )
 
 

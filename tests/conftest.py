@@ -8,6 +8,12 @@ def pytest_addoption(parser):
         default=None,
         help="Run tests for a specific language (e.g., en, es)",
     )
+    parser.addoption(
+        "--local-files-only",
+        action="store_true",
+        default=False,
+        help="Only use local files for models, do not attempt to download",
+    )
 
 
 def pytest_collection_modifyitems(config, items):
