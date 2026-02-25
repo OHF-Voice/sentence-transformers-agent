@@ -42,99 +42,108 @@ def render_response(
     if variables is None:
         variables = {}
 
-    # Fixed datetime for testing
     variables["now"] = lambda: _TEST_DATETIME
 
     return env.from_string(response).render(**variables).strip()
 
 
-def test_commands(
-    en_model: SentenceTransformer,
-    multilingual_model: SentenceTransformer,
-    env: Environment,
-) -> None:
+def load_command_tests():
+    tests = []
     for lang_commands_dir in _COMMANDS_DIR.iterdir():
         if not lang_commands_dir.is_dir:
             continue
 
         language = lang_commands_dir.name
-        if language == "en":
-            model = en_model
-        else:
-            model = multilingual_model
+        model_value = Model.ENGLISH.value if language == "en" else Model.MULTILINGUAL.value
 
-        matcher = CommandMatcher(model)
-        all_command_tests: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
-
-        for command_path in lang_commands_dir.glob("*.yaml"):
+        for command_path in sorted(lang_commands_dir.glob("*.yaml")):
             with open(command_path, "r", encoding="utf-8") as command_file:
                 command_dict = safe_load(command_file)
 
             command = Command.from_dict(command_dict)
-            matcher.add(command)
+            tests.append({
+                "language": language,
+                "model_value": model_value,
+                "command_path": command_path,
+                "command_name": command.name,
+                "command_dict": command_dict,
+                "tests": command_dict.get("tests", {}),
+            })
+    return tests
 
-            all_command_tests[command.name] = command_dict["tests"]
 
-        for command_name, command_tests in all_command_tests.items():
-            for test_type, type_tests in command_tests.items():
-                for command_test in type_tests:
-                    expected_response = command_test.get("response")
-                    expected_slots = command_test.get("slots")
+@pytest.mark.parametrize("test_data", load_command_tests(), ids=lambda t: f"{t['language']}_{t['command_path'].stem}")
+def test_commands(
+    test_data: Dict[str, Any],
+    en_model: SentenceTransformer,
+    multilingual_model: SentenceTransformer,
+    env: Environment,
+) -> None:
+    language = test_data["language"]
+    model = en_model if language == "en" else multilingual_model
 
-                    for test_sentence in command_test["sentences"]:
-                        error_info = f"test_sentence={test_sentence}, test_type={test_type}, command_name={command_name}, language={language}"
+    matcher = CommandMatcher(model)
+    command_dict = test_data["command_dict"]
+    command_name = test_data["command_name"]
+    all_command_tests = command_dict["tests"]
 
-                        result = matcher.match(test_sentence)
-                        assert (
-                            result is not None
-                        ), f"Command not recognized: {error_info}"
-                        assert (
-                            result.command.name == command_name
-                        ), f"Wrong command recognized. Expected {command_name}, got {result.command.name}: {error_info}"
+    matcher.add(Command.from_dict(command_dict))
 
-                        # Check strict vs. fuzzy
-                        if test_type == "templates":
-                            assert (
-                                result.template_result is not None
-                            ), f"Expected template match, got examples: {error_info}"
-                        elif test_type == "examples":
-                            assert (
-                                result.template_result is None
-                            ), f"Expected examples match, got template: {error_info}"
+    for test_type, type_tests in all_command_tests.items():
+        for command_test in type_tests:
+            expected_response = command_test.get("response")
+            expected_slots = command_test.get("slots")
 
-                        # Check slots
-                        actual_slots = result.data or {}
-                        if expected_slots:
-                            assert (
-                                actual_slots
-                            ), f"Expected slots, but got none: {error_info}"
-                            assert (
-                                expected_slots == actual_slots
-                            ), f"Slots don't match: {error_info}"
-                        else:
-                            assert (
-                                not result.data
-                            ), f"Command has slots, but they are not checked in test: {error_info}"
+            for test_sentence in command_test["sentences"]:
+                error_info = f"test_sentence={test_sentence}, test_type={test_type}, command_name={command_name}, language={language}"
 
-                        # Check response.
-                        # This is checked after slots because the response may use them.
-                        actual_slots_text = result.data_text or {}
-                        if expected_response:
-                            assert (
-                                result.command.response
-                            ), f"Expected response, got none: {error_info}"
-                            actual_response = render_response(
-                                result.command.response,
-                                env,
-                                {
-                                    "slots": actual_slots,
-                                    "slots_text": actual_slots_text,
-                                },
-                            )
-                            assert (
-                                expected_response == actual_response
-                            ), f"Expected response '{expected_response}', got '{actual_response}': {error_info}"
-                        else:
-                            assert (
-                                not result.command.response
-                            ), f"Command has response, but it is not checked in test: {error_info}"
+                result = matcher.match(test_sentence)
+                assert (
+                    result is not None
+                ), f"Command not recognized: {error_info}"
+                assert (
+                    result.command.name == command_name
+                ), f"Wrong command recognized. Expected {command_name}, got {result.command.name}: {error_info}"
+
+                if test_type == "templates":
+                    assert (
+                        result.template_result is not None
+                    ), f"Expected template match, got examples: {error_info}"
+                elif test_type == "examples":
+                    assert (
+                        result.template_result is None
+                    ), f"Expected examples match, got template: {error_info}"
+
+                actual_slots = result.data or {}
+                if expected_slots:
+                    assert (
+                        actual_slots
+                    ), f"Expected slots, but got none: {error_info}"
+                    assert (
+                        expected_slots == actual_slots
+                    ), f"Slots don't match: {error_info}"
+                else:
+                    assert (
+                        not result.data
+                    ), f"Command has slots, but they are not checked in test: {error_info}"
+
+                actual_slots_text = result.data_text or {}
+                if expected_response:
+                    assert (
+                        result.command.response
+                    ), f"Expected response, got none: {error_info}"
+                    actual_response = render_response(
+                        result.command.response,
+                        env,
+                        {
+                            "slots": actual_slots,
+                            "slots_text": actual_slots_text,
+                        },
+                    )
+                    assert (
+                        expected_response == actual_response
+                    ), f"Expected response '{expected_response}', got '{actual_response}': {error_info}"
+                else:
+                    assert (
+                        not result.command.response
+                    ), f"Command has response, but it is not checked in test: {error_info}"
