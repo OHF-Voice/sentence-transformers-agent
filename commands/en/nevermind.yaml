@@ -1,0 +1,22 @@
+---
+language: en
+
+name: Nevermind
+description: Cancel current command
+
+templates:
+  data:
+    - sentences:
+        - "never[ ]mind"
+
+examples:
+  - "nevermind"
+  - "ignore that"
+
+tests:
+  templates:
+    - sentences:
+        - "nevermind"
+  examples:
+    - sentences:
+        - "ignore what I said"

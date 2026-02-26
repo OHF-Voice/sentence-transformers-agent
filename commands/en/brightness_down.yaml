@@ -42,7 +42,7 @@ checks:
       Voice satellite is not in an area.
 
 actions:
-  - action: "light.turn_off"
+  - action: "light.turn_on"
     target:
       area_id: "{{ checks.area_id }}"
     data:
