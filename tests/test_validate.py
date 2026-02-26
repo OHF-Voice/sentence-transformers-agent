@@ -184,6 +184,6 @@ def test_validate() -> None:
                 command_dict = safe_load(command_file)
 
             try:
-                validate_with_humanized_errors(command_dict, COMMAND_SCHEMA.schema)
+                validate_with_humanized_errors(command_dict, COMMAND_SCHEMA)  # type: ignore[arg-type]
             except vol.Error as err:
                 raise ValueError(command_path) from err

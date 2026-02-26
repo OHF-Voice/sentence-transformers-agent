@@ -200,7 +200,7 @@ class EventHandler(AsyncEventHandler):
         try:
             return await self._handle_event(event)
         except Exception:
-            _LOGGER.error("Unexpected error handling event: %s", event)
+            _LOGGER.exception("Unexpected error handling event: %s", event)
 
         return False
 

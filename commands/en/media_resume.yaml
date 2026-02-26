@@ -21,33 +21,40 @@ response: |
 checks:
   - name: Paused players
     check: |
-      {% set paused_players = [] %}
-      {% if (satellite_id is defined) and satellite_id %}
-        {% set paused_players = device_entities(device_id(satellite_id))
-          | expand
-          | selectattr('entity_id', 'match', '^media_player\.')
+      {% set ns = namespace(winner=None) %}
+
+      {% set player_buckets = [] %}
+      {% if satellite_id is defined and satellite_id %}
+        {# Prioritize the satellite's media player or media players in the same area #}
+        {% set player_buckets = player_buckets + [device_entities(device_id(satellite_id)) | expand | list] %}
+        {% set player_buckets = player_buckets + [area_entities(area_id(satellite_id)) | expand | list] %}
+      {% endif %}
+      {% set player_buckets = player_buckets + [states.media_player | list] %}
+
+      {# Filter by state and supported features #}
+      {% set PLAY = 16384 %}
+      {% for bucket in player_buckets %}
+        {% set paused_players = bucket
+          | selectattr('attributes.supported_features', 'defined')
           | selectattr('state', 'eq', 'paused')
           | sort(attribute='last_changed', reverse=True)
           | list
         %}
-        {% if not paused_players %}
-          {% set paused_players = area_entities(area_id(satellite_id))
-            | expand
-            | selectattr('entity_id', 'match', '^media_player\.')
-            | selectattr('state', 'eq', 'paused')
-            | sort(attribute='last_changed', reverse=True)
-            | list
-          %}
+        {% for player in paused_players %}
+          {% if (player.attributes.supported_features // PLAY) is odd %}
+            {% set ns.winner = player %}
+            {% break %}
+          {% endif %}
+        {% endfor %}
+
+        {% if ns.winner %}
+          {% break %}
         {% endif %}
+      {% endfor %}
+
+      {% if ns.winner %}
+        {{ { 'entity_id': ns.winner.entity_id } }}
       {% endif %}
-      {% if not paused_players %}
-        {% set paused_players = states.media_player
-          | selectattr('state', 'eq', 'paused')
-          | sort(attribute='last_changed', reverse=True)
-          | list
-        %}
-      {% endif %}
-      {{ paused_players[0].entity_id if paused_players else '' }}
     fail_response: |
       No media player is paused.
 
