@@ -64,14 +64,6 @@ response: |
   {{ parts[:-1] | join(", ") ~ (" and " if parts | length > 1 else "") ~ parts[-1] }}
 
 tests:
-  checks:
-    timer_id: "timer.test_timer"
-  states:
-    - entity_id: timer.test_timer
-      state: "active"
-      attributes:
-        finishes_at: ""
-
   templates:
     - sentences:
         - timer status

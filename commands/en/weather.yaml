@@ -1,0 +1,84 @@
+---
+language: en
+
+name: Weather forecast
+description: Respond with today's weather forecast
+
+templates:
+  expansion_rules:
+    what_is: (what is|what's|whats|tell me|how is)
+  data:
+    - sentences:
+        - <what_is> the [weather] [forecast] [today]
+        - <what_is> today's weather [forecast]
+        - how is the weather [today]
+
+examples:
+  - what is the weather today
+  - tell me the weather forecast
+  - how's the weather
+
+checks:
+  - name: First weather entity
+    check: |
+      {% set weather_id = states.weather | selectattr('state', 'ne', 'unavailable') | map(attribute='entity_id') | first %}
+      {% if weather_id %}
+        {{ { 'weather_id': weather_id } }}
+      {% endif %}
+    fail_response: |
+      No weather sensors available.
+
+response: |
+  {% set eid = checks.weather_id %}
+  {% set name = state_attr(eid, 'friendly_name') or 'Outside' %}
+  {% set cond = states(eid) %}
+  {% set temp = state_attr(eid, 'temperature') %}
+  {% set unit = state_attr(eid, 'temperature_unit') or '°' %}
+  {% set hum = state_attr(eid, 'humidity') %}
+  {% set wind = state_attr(eid, 'wind_speed') %}
+  {% set wind_unit = state_attr(eid, 'wind_speed_unit') %}
+  {% set fc = state_attr(eid, 'forecast') or [] %}
+
+  {% macro pretty_condition(c) -%}
+    {{ (c or 'unknown') | replace('_', ' ') }}
+  {%- endmacro %}
+
+  {% set today = fc[0] if (fc | length) > 0 else None %}
+  {% set tomorrow = fc[1] if (fc | length) > 1 else None %}
+
+  {% set hi = today.temperature if today is not none and today.temperature is defined else None %}
+  {% set lo = today.templow if today is not none and today.templow is defined else None %}
+  {% set pop = today.precipitation_probability if today is not none and today.precipitation_probability is defined else None %}
+  {% set tcond = today.condition if today is not none and today.condition is defined else None %}
+
+  {% set tom_hi = tomorrow.temperature if tomorrow is not none and tomorrow.temperature is defined else None %}
+  {% set tom_lo = tomorrow.templow if tomorrow is not none and tomorrow.templow is defined else None %}
+  {% set tom_pop = tomorrow.precipitation_probability if tomorrow is not none and tomorrow.precipitation_probability is defined else None %}
+  {% set tom_cond = tomorrow.condition if tomorrow is not none and tomorrow.condition is defined else None %}
+
+  Currently {{ pretty_condition(cond) }}{% if temp is not none %}, {{ temp | round(0) }}{{ unit }}{% endif %}{% if hum is not none %}, humidity {{ hum }} percent{% endif %}{% if wind is not none %}, wind {{ wind | round(0) }}{% if wind_unit %} {{ wind_unit }}{% endif %}{% endif %}.
+
+  {% if today is not none %}
+    Today{% if tcond %} will be {{ pretty_condition(tcond) }}{% endif %}{% if hi is not none and lo is not none %}, with a high of {{ hi | round(0) }}{{ unit}} and a low of {{ lo | round(0) }}{{ unit }}{% elif hi is not none %}, with a high near {{ hi | round(0) }}{{ unit }}{% elif lo is not none %}, with a low near {{ lo | round(0) }}{{ unit }}{% endif %}{% if pop is not none %}. Chance of precipitation {{ pop | round(0) }} percent{% endif %}.
+  {% endif %}
+
+  {% if tomorrow is not none %}
+    Tomorrow{% if tom_cond %} will be {{ pretty_condition(tom_cond) }}{% endif %}{% if tom_hi is not none and tom_lo is not none %}, high {{ tom_hi | round(0) }}{{ unit }}, low {{ tom_lo | round(0) }}{{ unit }}{% elif tom_hi is not none %}, high near {{ tom_hi | round(0) }}{{ unit }}{% elif tom_lo is not none %}, low near {{ tom_lo | round(0) }}{{ unit }}{% endif %}{% if tom_pop is not none %}. Chance of precipitation {{ tom_pop | round(0) }} percent{% endif %}.
+  {% endif %}
+
+# intent:
+#   name: HassGetWeather
+
+tests:
+  templates:
+    - sentences:
+        - what is the weather today
+        - what's the weather
+        - tell me the weather forecast
+      response: "Today's forecast: cloudy with a high of 72° and low of 58°"
+
+  examples:
+    - sentences:
+        - what's the forecast
+        - give me today's weather
+      response: "Today's forecast: cloudy with a high of 72° and low of 58°"
