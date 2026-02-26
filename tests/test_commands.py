@@ -3,11 +3,12 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 import pytest
-from jinja2 import BaseLoader, Environment, StrictUndefined
+from jinja2 import Environment
 from sentence_transformers import SentenceTransformer
 from yaml import safe_load
 
 from sentence_transformers_agent import Command, CommandMatcher, Model
+from sentence_transformers_agent.util import get_environment
 
 _TESTS_DIR = Path(__file__).parent
 _REPO_DIR = _TESTS_DIR.parent
@@ -37,7 +38,7 @@ def multilingual_model_fixture(pytestconfig) -> SentenceTransformer:
 
 @pytest.fixture(name="env", scope="session")
 def env_fixture() -> Environment:
-    return Environment(loader=BaseLoader(), undefined=StrictUndefined)
+    return get_environment()
 
 
 def render_response(
@@ -47,6 +48,7 @@ def render_response(
         variables = {}
 
     variables["now"] = lambda: _TEST_DATETIME
+    variables["checks"] = {}
 
     return env.from_string(response).render(**variables).strip()
 

@@ -15,16 +15,13 @@ examples:
   - "resume the music"
   - "unpause music"
 
-response: |
-  Resumed.
-
 checks:
   - name: Paused players
     check: |
       {% set ns = namespace(winner=None) %}
 
       {% set player_buckets = [] %}
-      {% if satellite_id is defined and satellite_id %}
+      {% if satellite_id %}
         {# Prioritize the satellite's media player or media players in the same area #}
         {% set player_buckets = player_buckets + [device_entities(device_id(satellite_id)) | expand | list] %}
         {% set player_buckets = player_buckets + [area_entities(area_id(satellite_id)) | expand | list] %}
@@ -53,7 +50,7 @@ checks:
       {% endfor %}
 
       {% if ns.winner %}
-        {{ { 'entity_id': ns.winner.entity_id } }}
+        {{ { 'entity_id': ns.winner.entity_id, 'name': ns.winner.attributes.friendly_name | default('') } }}
       {% endif %}
     fail_response: |
       No media player is paused.
@@ -62,6 +59,13 @@ actions:
   - action: "media_player.media_play"
     target:
       entity_id: "{{ checks.entity_id }}"
+
+response: |
+  {% if checks.name %}
+    Resumed {{ checks.name }}.
+  {% else %}
+    Resumed.
+  {% endif %}
 
 tests:
   templates:

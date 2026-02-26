@@ -1,0 +1,84 @@
+---
+language: en
+
+name: Media next track
+description: Skip to next track on playing media player
+
+templates:
+  expansion_rules:
+    track: "(track|song|item)"
+  data:
+    - sentences:
+        - "next [<track>]"
+        - "skip [the|this] [<track>]"
+        - "skip to [the] next <track>"
+
+examples:
+  - "next"
+  - "skip to the next track"
+  - "skip this song"
+
+checks:
+  - name: Playing
+    check: |
+      {% set ns = namespace(winner=None) %}
+
+      {% set player_buckets = [] %}
+      {% if satellite_id %}
+        {# Prioritize the satellite's media player or media players in the same area #}
+        {% set player_buckets = player_buckets + [device_entities(device_id(satellite_id)) | expand | list] %}
+        {% set player_buckets = player_buckets + [area_entities(area_id(satellite_id)) | expand | list] %}
+      {% endif %}
+      {% set player_buckets = player_buckets + [states.media_player | list] %}
+
+      {# Filter by state and supported features #}
+      {% set NEXT_TRACK = 32 %}
+      {% for bucket in player_buckets %}
+        {% set playing_players = bucket
+          | selectattr('attributes.supported_features', 'defined')
+          | selectattr('state', 'eq', 'playing')
+          | sort(attribute='last_changed', reverse=True)
+          | list
+        %}
+        {% for player in playing_players %}
+          {% if (player.attributes.supported_features // NEXT_TRACK) is odd %}
+            {% set ns.winner = player %}
+            {% break %}
+          {% endif %}
+        {% endfor %}
+
+        {% if ns.winner %}
+          {% break %}
+        {% endif %}
+      {% endfor %}
+
+      {% if ns.winner %}
+        {{ { 'entity_id': ns.winner.entity_id, 'name': ns.winner.attributes.friendly_name | default('') } }}
+      {% endif %}
+    fail_response: |
+      No media player is playing.
+
+actions:
+  - action: "media_player.media_next_track"
+    target:
+      entity_id: "{{ checks.entity_id }}"
+
+response: |
+  {% if checks.name %}
+    Playing next track on {{ checks.name }}.
+  {% else %}
+    Playing next track.
+  {% endif %}
+
+tests:
+  templates:
+    - sentences:
+        - "next"
+        - "skip"
+        - "skip this song"
+      response: "Playing next track."
+  examples:
+    - sentences:
+        - "next music track"
+        - "skip this song, I don't like it"
+      response: "Playing next track."

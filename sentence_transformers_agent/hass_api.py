@@ -2,6 +2,8 @@ from typing import Any, Dict, Optional
 
 from aiohttp import ClientSession
 
+from .util import json_dumps
+
 
 class HomeAssistant:
     def __init__(
@@ -34,7 +36,8 @@ class HomeAssistant:
                     {
                         "type": "auth",
                         "access_token": self.token,
-                    }
+                    },
+                    dumps=json_dumps,
                 )
 
                 msg = await websocket.receive_json()
@@ -46,7 +49,8 @@ class HomeAssistant:
                         "type": "render_template",
                         "template": template,
                         "variables": variables or {},
-                    }
+                    },
+                    dumps=json_dumps,
                 )
                 msg = await websocket.receive_json()
                 assert msg["type"] == "result"
@@ -83,7 +87,8 @@ class HomeAssistant:
                     {
                         "type": "auth",
                         "access_token": self.token,
-                    }
+                    },
+                    dumps=json_dumps,
                 )
 
                 msg = await websocket.receive_json()
@@ -97,7 +102,8 @@ class HomeAssistant:
                         "service": service,
                         "service_data": service_data or {},
                         "target": target or {},
-                    }
+                    },
+                    dumps=json_dumps,
                 )
                 msg = await websocket.receive_json()
                 assert msg["success"], msg

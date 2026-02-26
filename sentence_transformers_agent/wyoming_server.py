@@ -8,8 +8,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 import yaml
-from jinja2 import BaseLoader, StrictUndefined
-from jinja2.nativetypes import NativeEnvironment
 from sentence_transformers import SentenceTransformer
 from wyoming.asr import Transcript
 from wyoming.event import Event
@@ -20,7 +18,7 @@ from wyoming.server import AsyncEventHandler, AsyncServer
 from .command_matcher import Command, CommandMatch, CommandMatcher
 from .const import Model
 from .hass_api import HomeAssistant
-from .util import is_template_string
+from .util import get_environment, is_template_string
 
 _LOGGER = logging.getLogger()
 
@@ -194,7 +192,7 @@ class EventHandler(AsyncEventHandler):
 
         self.hass = hass
         self.loader = loader
-        self.env = NativeEnvironment(loader=BaseLoader(), undefined=StrictUndefined)
+        self.env = get_environment()
 
     async def handle_event(self, event: Event) -> bool:
         try:
