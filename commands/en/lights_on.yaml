@@ -1,0 +1,49 @@
+---
+language: en
+
+name: Lights on
+description: Turn on lights in the satellite's area
+
+templates:
+  expansion_rules:
+    turn: "(turn|switch)"
+    lights: "(light[s]|lighting|lamp[s])"
+    all: "[all [of]] the"
+    here: "here|((the|this) (room|area))"
+  data:
+    - sentences:
+        - "<turn> on [<all>] <lights> [[in] <here>]"
+        - "[<all>] <lights> on [[in] <here>]"
+
+examples:
+  - "turn on the lights"
+  - "lights on in here"
+
+checks:
+  - name: Satellite area
+    check: |
+      {% if satellite_id %}
+        {{ { 'area_id': area_id(satellite_id) } }}
+      {% endif %}
+    fail_response: |
+      Voice satellite is not in an area.
+
+actions:
+  - action: "light.turn_on"
+    target:
+      area_id: "{{ checks.area_id }}"
+
+response: |
+  Turned on the lights.
+
+tests:
+  templates:
+    - sentences:
+        - "turn on the lights"
+        - "turn on all of the lights in here"
+        - "lights on in the room"
+      response: "Turned on the lights."
+  examples:
+    - sentences:
+        - "It's dark, can you turn on some lights?"
+      response: "Turned on the lights."

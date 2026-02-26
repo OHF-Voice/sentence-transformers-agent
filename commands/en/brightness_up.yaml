@@ -1,0 +1,74 @@
+---
+language: en
+
+name: Increase brightness
+description: Increase the brightness of lights in the satellite's area
+
+templates:
+  expansion_rules:
+    increase: "increase|turn up"
+    percent: "([ ]%)|( percent)"
+    here: "here|((the|this) (room|area))"
+  lists:
+    brightness:
+      range:
+        from: 0
+        to: 100
+  data:
+    - sentences:
+        - "<increase> [the] brightness [[in] <here>]"
+        - "<increase> [the] brightness [[in] <here>] [by] {brightness:brightness_step_pct}[<percent>]"
+        - "brightness up [[in] <here>]"
+        - "brightness up [[in] <here>] [by] {brightness:brightness_step_pct}[<percent>]"
+
+examples:
+  - "increase brightness"
+  - "increase brightness by 50 percent"
+  - "brightness up 50%"
+  - "brightness up"
+  - "make it brighter"
+
+extractors:
+  - name: number
+    slot: brightness_step_pct
+
+checks:
+  - name: Satellite area
+    check: |
+      {% if satellite_id %}
+        {{ { 'area_id': area_id(satellite_id) } }}
+      {% endif %}
+    fail_response: |
+      Voice satellite is not in an area.
+
+actions:
+  - action: "light.turn_on"
+    target:
+      area_id: "{{ checks.area_id }}"
+    data:
+      brightness_step_pct: "{{ slots.brightness_step_pct | default(15) | int }}"
+
+response: |
+  Brightness increased by {{ slots.brightness_step_pct | default(15) | int }} percent.
+
+tests:
+  templates:
+    - sentences:
+        - "increase brightness"
+        - "brightness up"
+      response: "Brightness increased by 15 percent."
+    - sentences:
+        - "increase brightness by 30%"
+        - "brightness up thirty percent"
+      response: "Brightness increased by 30 percent."
+      slots:
+        brightness_step_pct: 30
+  examples:
+    - sentences:
+        - "make the lights a little brighter"
+      response: "Brightness increased by 15 percent."
+    - sentences:
+        - "Make it 10 percent brighter in here"
+      response: "Brightness increased by 10 percent."
+      slots:
+        brightness_step_pct: 10

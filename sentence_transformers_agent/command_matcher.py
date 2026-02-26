@@ -129,6 +129,8 @@ class Command:
                             extractor_info=extractor_info,
                         )
                     )
+                else:
+                    raise ValueError(f"Extractor not recognized: {extractor_info}")
 
         checks_list = command_dict.get("checks")
         if checks_list:
@@ -314,6 +316,9 @@ def parse_number(
     if language not in _LOADED_LANGS:
         lingua_franca.load_language(language)
         _LOADED_LANGS.add(language)
+
+    # Hack to fix lingua_franca not recognizing "twenty-five"
+    text = text.replace("-", " ")
 
     result = extract_number(text, lang=language)
     if result is False:

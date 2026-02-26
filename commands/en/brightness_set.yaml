@@ -1,0 +1,61 @@
+---
+language: en
+
+name: Set brightness
+description: Set the brightness of lights in the satellite's area
+
+templates:
+  expansion_rules:
+    percent: "([ ]%)|( percent)"
+    here: "here|((the|this) (room|area))"
+  lists:
+    brightness:
+      range:
+        from: 0
+        to: 100
+  data:
+    - sentences:
+        - "set [the] brightness [[in] <here>] to {brightness:brightness_pct}[<percent>]"
+
+examples:
+  - "set brightness to 50 percent"
+  - "light brightness 50%"
+  - "dim lights to 50 percent"
+
+extractors:
+  - name: number
+    slot: brightness_pct
+
+checks:
+  - name: Satellite area
+    check: |
+      {% if satellite_id %}
+        {{ { 'area_id': area_id(satellite_id) } }}
+      {% endif %}
+    fail_response: |
+      Voice satellite is not in an area.
+
+actions:
+  - action: "light.turn_on"
+    target:
+      area_id: "{{ checks.area_id }}"
+    data:
+      brightness_pct: "{{ slots.brightness_pct | int }}"
+
+response: |
+  Brightness set to {{ slots.brightness_pct | int }} percent.
+
+tests:
+  templates:
+    - sentences:
+        - "set brightness to 30%"
+        - "set the brightness in here to thirty percent"
+      response: "Brightness set to 30 percent."
+      slots:
+        brightness_pct: 30
+  examples:
+    - sentences:
+        - "Dim the lights in here to twenty-five percent"
+      response: "Brightness set to 25 percent."
+      slots:
+        brightness_pct: 25

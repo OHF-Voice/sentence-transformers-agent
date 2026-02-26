@@ -8,7 +8,7 @@ from sentence_transformers import SentenceTransformer
 from yaml import safe_load
 
 from sentence_transformers_agent import Command, CommandMatcher, Model
-from sentence_transformers_agent.util import get_environment
+from sentence_transformers_agent.util import FalsyUndefined
 
 _TESTS_DIR = Path(__file__).parent
 _REPO_DIR = _TESTS_DIR.parent
@@ -38,7 +38,7 @@ def multilingual_model_fixture(pytestconfig) -> SentenceTransformer:
 
 @pytest.fixture(name="env", scope="session")
 def env_fixture() -> Environment:
-    return get_environment()
+    return Environment(loader=None, undefined=FalsyUndefined)
 
 
 def render_response(
@@ -56,7 +56,7 @@ def render_response(
 def load_command_tests():
     tests = []
     for lang_commands_dir in _COMMANDS_DIR.iterdir():
-        if not lang_commands_dir.is_dir:
+        if not lang_commands_dir.is_dir():
             continue
 
         language = lang_commands_dir.name
@@ -82,6 +82,31 @@ def load_command_tests():
     return tests
 
 
+@pytest.fixture(name="matchers", scope="session")
+def matchers_fixture(
+    en_model: SentenceTransformer, multilingual_model: SentenceTransformer
+) -> Dict[str, CommandMatcher]:
+    matchers: Dict[str, CommandMatcher] = {}
+
+    for lang_commands_dir in _COMMANDS_DIR.iterdir():
+        if not lang_commands_dir.is_dir():
+            continue
+
+        language = lang_commands_dir.name
+        model = en_model if language == "en" else multilingual_model
+        matcher = CommandMatcher(model)
+
+        for command_path in sorted(lang_commands_dir.glob("*.yaml")):
+            with open(command_path, "r", encoding="utf-8") as command_file:
+                command_dict = safe_load(command_file)
+
+            matcher.add(Command.from_dict(command_dict))
+
+        matchers[language] = matcher
+
+    return matchers
+
+
 @pytest.mark.parametrize(
     "test_data",
     load_command_tests(),
@@ -89,19 +114,15 @@ def load_command_tests():
 )
 def test_commands(
     test_data: Dict[str, Any],
-    en_model: SentenceTransformer,
-    multilingual_model: SentenceTransformer,
+    matchers: Dict[str, CommandMatcher],
     env: Environment,
 ) -> None:
     language = test_data["language"]
-    model = en_model if language == "en" else multilingual_model
-
-    matcher = CommandMatcher(model)
-    command_dict = test_data["command_dict"]
     command_name = test_data["command_name"]
+    command_dict = test_data["command_dict"]
     all_command_tests = command_dict["tests"]
 
-    matcher.add(Command.from_dict(command_dict))
+    matcher = matchers[language]
 
     for test_type, type_tests in all_command_tests.items():
         for command_test in type_tests:
@@ -109,13 +130,19 @@ def test_commands(
             expected_slots = command_test.get("slots")
 
             for test_sentence in command_test["sentences"]:
-                error_info = f"test_sentence={test_sentence}, test_type={test_type}, command_name={command_name}, language={language}"
+                error_info = (
+                    f"test_sentence={test_sentence}, "
+                    f"test_type={test_type}, "
+                    f"command_name={command_name}, "
+                    f"language={language}"
+                )
 
                 result = matcher.match(test_sentence)
                 assert result is not None, f"Command not recognized: {error_info}"
-                assert (
-                    result.command.name == command_name
-                ), f"Wrong command recognized. Expected {command_name}, got {result.command.name}: {error_info}"
+                assert result.command.name == command_name, (
+                    "Wrong command recognized. "
+                    f"Expected {command_name}, got {result.command.name}: {error_info}"
+                )
 
                 if test_type == "templates":
                     assert (
