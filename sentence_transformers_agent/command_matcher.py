@@ -27,6 +27,7 @@ class CommandCheck:
     name: str
     check: str
     fail_response: str
+    before_intent: bool = True
 
 
 @dataclass
@@ -57,6 +58,12 @@ class CommandAction:
 
 
 @dataclass
+class CommandIntent:
+    name: str
+    slots: Optional[Dict[str, Any]] = None
+
+
+@dataclass
 class Command:
     language: str
     name: str
@@ -67,6 +74,7 @@ class Command:
     extractors: "Optional[List[Callable[[str], Dict[str, Any]]]]" = None
     checks: Optional[List[CommandCheck]] = None
     actions: Optional[List[CommandAction]] = None
+    intent: Optional[CommandIntent] = None
 
     def add_templates(self, sentences: List[str]) -> "Command":
         self.templates = Intents(
@@ -141,6 +149,7 @@ class Command:
                         name=check_dict["name"],
                         check=check_dict["check"],
                         fail_response=check_dict["fail_response"],
+                        before_intent=check_dict.get("before_intent", True),
                     )
                 )
 
@@ -160,6 +169,11 @@ class Command:
                         floor_id=target_dict.get("floor_id"),
                     )
                 command.actions.append(action)
+
+        intent_info = command_dict.get("intent")
+        if intent_info:
+            command.intent = CommandIntent(name=intent_info["name"])
+            command.intent.slots = intent_info.get("slots")
 
         return command
 

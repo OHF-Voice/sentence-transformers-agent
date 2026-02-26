@@ -50,6 +50,14 @@ def render_response(
     variables["now"] = lambda: _TEST_DATETIME
     variables["checks"] = {}
 
+    def states(entity_id: str) -> str:
+        if entity_id.startswith("timer."):
+            return "active"
+
+        return "unknown"
+
+    variables["states"] = states
+
     return env.from_string(response).render(**variables).strip()
 
 

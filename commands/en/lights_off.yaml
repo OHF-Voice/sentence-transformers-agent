@@ -28,6 +28,12 @@ checks:
     fail_response: |
       Voice satellite is not in an area.
 
+intent:
+  name: HassTurnOff
+  slots:
+    domain: "light"
+    area: "{{ checks.area_id }}"
+
 actions:
   - action: "light.turn_off"
     target:

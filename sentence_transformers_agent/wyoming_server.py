@@ -13,6 +13,7 @@ from wyoming.asr import Transcript
 from wyoming.event import Event
 from wyoming.handle import Handled
 from wyoming.info import Attribution, Describe, HandleModel, HandleProgram, Info
+from wyoming.intent import Entity, Intent
 from wyoming.server import AsyncEventHandler, AsyncServer
 
 from .command_matcher import Command, CommandMatch, CommandMatcher
@@ -160,6 +161,11 @@ async def main() -> None:
         help="Only look for model files locally",
     )
     parser.add_argument(
+        "--intent-mode",
+        action="store_true",
+        help="Send intents instead of running actions",
+    )
+    parser.add_argument(
         "--debug", action="store_true", help="Print DEBUG messages to log"
     )
     args = parser.parse_args()
@@ -177,7 +183,7 @@ async def main() -> None:
     )
     server = AsyncServer.from_uri(args.uri)
     print("Ready")
-    await server.run(partial(EventHandler, hass, loader))
+    await server.run(partial(EventHandler, hass, loader, args))
 
 
 class EventHandler(AsyncEventHandler):
@@ -185,6 +191,7 @@ class EventHandler(AsyncEventHandler):
         self,
         hass: HomeAssistant,
         loader: CommandLoader,
+        cli_args: argparse.Namespace,
         *args,
         **kwargs,
     ) -> None:
@@ -192,6 +199,7 @@ class EventHandler(AsyncEventHandler):
 
         self.hass = hass
         self.loader = loader
+        self.args = cli_args
         self.env = get_environment()
 
     async def handle_event(self, event: Event) -> bool:
@@ -221,6 +229,7 @@ class EventHandler(AsyncEventHandler):
 
             result: Optional[CommandMatch] = None
             response: Optional[str] = None
+            ha_intent: Optional[Intent] = None
             if text:
                 matcher = self.loader.get_matcher(lang)
                 if matcher is not None:
@@ -244,6 +253,10 @@ class EventHandler(AsyncEventHandler):
                 if result.command.checks:
                     check_data: Dict[str, Any] = {}
                     for check in result.command.checks:
+                        if not check.before_intent and self.args.intent_mode:
+                            _LOGGER.debug("Skipping check '%s'", check.name)
+                            continue
+
                         _LOGGER.debug("Running check '%s' in HA", check.name)
                         check_result = await self.hass.render_template(
                             check.check, template_variables
@@ -263,37 +276,52 @@ class EventHandler(AsyncEventHandler):
                     template_variables["checks"] = check_data
                     _LOGGER.debug("Check data: %s", check_data)
 
-                if checks_passed and result.command.actions:
-                    for action in result.command.actions:
-                        domain, service = action.action.split(".", maxsplit=1)
-                        action_data: Dict[str, Any] = {}
-                        action_target: Dict[str, Any] = {}
+                # NOTE: Templates here are rendered locally
+                if checks_passed:
+                    if self.args.intent_mode:
+                        cmd_intent = result.command.intent
+                        if cmd_intent:
+                            ha_intent = Intent(name=cmd_intent.name)
+                            if cmd_intent.slots:
+                                ha_slots = self.render_templates_recursive(
+                                    cmd_intent.slots, template_variables
+                                )
+                                ha_intent.entities = [
+                                    Entity(name=slot_name, value=slot_value)
+                                    for slot_name, slot_value in ha_slots.items()
+                                ]
+                        else:
+                            response = "No intent for command."
+                    elif result.command.actions:
+                        for action in result.command.actions:
+                            domain, service = action.action.split(".", maxsplit=1)
+                            action_data: Dict[str, Any] = {}
+                            action_target: Dict[str, Any] = {}
 
-                        # NOTE: Templates here are rendered locally
-                        if action.data:
-                            action_data = self.render_templates_recursive(
-                                action.data, template_variables
+                            if action.data:
+                                action_data = self.render_templates_recursive(
+                                    action.data, template_variables
+                                )
+
+                            if action.target:
+                                action_target = self.render_templates_recursive(
+                                    action.target.to_dict(), template_variables
+                                )
+
+                            _LOGGER.debug(
+                                "Running action: %s with target=%s, data=%s",
+                                action.action,
+                                action_target,
+                                action_data,
                             )
 
-                        if action.target:
-                            action_target = self.render_templates_recursive(
-                                action.target.to_dict(), template_variables
+                            # TODO: handle responses
+                            await self.hass.trigger_service(
+                                domain,
+                                service,
+                                service_data=action_data,
+                                target=action_target,
                             )
-
-                        _LOGGER.debug(
-                            "Running action: %s with target=%s, data=%s",
-                            action.action,
-                            action_target,
-                            action_data,
-                        )
-
-                        # TODO: handle responses
-                        await self.hass.trigger_service(
-                            domain,
-                            service,
-                            service_data=action_data,
-                            target=action_target,
-                        )
 
                 response = response or result.command.response
                 if response:
@@ -307,11 +335,15 @@ class EventHandler(AsyncEventHandler):
                 _LOGGER.debug("No match")
                 response = "Not recognized"
 
-            await self.write_event(
-                Handled(response, context=transcript.context).event()
-            )
-
-            _LOGGER.debug("Sent response: %s", response)
+            if ha_intent:
+                ha_intent.text = response
+                ha_intent.context = transcript.context
+                await self.write_event(ha_intent.event())
+                _LOGGER.debug("Sent intent: %s", ha_intent)
+            else:
+                handled = Handled(response, context=transcript.context).event()
+                await self.write_event(handled)
+                _LOGGER.debug("Sent handled: %s", handled)
 
             return True
 
@@ -379,7 +411,7 @@ class EventHandler(AsyncEventHandler):
 
         result = self.env.from_string(template).render(**variables)
         if isinstance(result, str):
-            result = result.strip()
+            result = " ".join(result.strip().split())
 
         return result
 

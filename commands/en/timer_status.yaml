@@ -18,12 +18,17 @@ examples:
 
 checks:
   - name: Find timer
+    before_intent: false
     check: |
       {% set timer_id = states.timer | selectattr('state', 'in', ('active', 'paused')) | map(attribute='entity_id') | first %}
       {% if timer_id %}
         {{ { 'timer_id': timer_id } }}
       {% endif %}
     fail_response: "No running or paused timers."
+
+# Can't render response
+# intent:
+#   name: HassTimerStatus
 
 response: |
   {% set t = checks.timer_id %}
@@ -59,12 +64,20 @@ response: |
   {{ parts[:-1] | join(", ") ~ (" and " if parts | length > 1 else "") ~ parts[-1] }}
 
 tests:
+  checks:
+    timer_id: "timer.test_timer"
+  states:
+    - entity_id: timer.test_timer
+      state: "active"
+      attributes:
+        finishes_at: ""
+
   templates:
     - sentences:
-        - resume timer
-      response: "Timer resumed."
+        - timer status
+      response: "5 minutes, 30 seconds"
 
   examples:
     - sentences:
-        - Continue the timer.
-      response: "Timer resumed."
+        - time left on my timer
+      response: "5 minutes, 30 seconds"

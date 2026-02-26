@@ -112,6 +112,7 @@ COMMAND_SCHEMA = vol.All(
                         vol.Required("name"): non_empty_str,
                         vol.Required("check"): non_empty_str,
                         vol.Required("fail_response"): non_empty_str,
+                        vol.Optional("before_intent"): bool,
                     }
                 ],
                 vol.Length(1),
@@ -140,6 +141,10 @@ COMMAND_SCHEMA = vol.All(
                 ],
                 vol.Length(min=1),
             ),
+            vol.Optional("intent"): {
+                vol.Required("name"): non_empty_str,
+                vol.Optional("slots"): is_json_serializable,
+            },
             vol.Optional("response"): non_empty_str,
             vol.Required("tests"): {
                 vol.Optional("templates"): [

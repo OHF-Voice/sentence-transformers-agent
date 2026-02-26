@@ -31,6 +31,9 @@ response: |
 
   {{ now().strftime("%B ") }}{{ day }}{{ suffix }}, {{ now().year }}
 
+intent:
+  name: HassGetCurrentDate
+
 tests:
   templates:
     - sentences:

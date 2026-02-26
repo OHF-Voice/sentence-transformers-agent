@@ -50,12 +50,20 @@ extractors:
 
 checks:
   - name: Find timer
+    before_intent: false
     check: |
       {% set timer_id = states.timer | map(attribute='entity_id') | first %}
       {% if timer_id %}
         {{ { 'timer_id': timer_id } }}
       {% endif %}
     fail_response: "No timers."
+
+intent:
+  name: HassStartTimer
+  slots:
+    hours: "{{ slots.hours | default(0) | int }}"
+    minutes: "{{ slots.minutes | default(0) | int }}"
+    seconds: "{{ slots.seconds | default(0) | int }}"
 
 actions:
   - action: timer.start

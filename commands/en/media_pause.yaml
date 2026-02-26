@@ -55,6 +55,11 @@ checks:
     fail_response: |
       No media player is playing.
 
+intent:
+  name: HassMediaPause
+  slots:
+    name: "{{ checks.entity_id }}"
+
 actions:
   - action: "media_player.media_pause"
     target:

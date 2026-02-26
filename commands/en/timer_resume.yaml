@@ -7,7 +7,7 @@ description: Resume a paused timer
 templates:
   data:
     - sentences:
-        - "resume [the|my] timer"
+        - "(resume|continue) [the|my] timer"
 
 examples:
   - resume timer
@@ -15,6 +15,7 @@ examples:
 
 checks:
   - name: Find timer
+    before_intent: false
     check: |
       {% set timer_id = states.timer | selectattr('state', 'eq', 'paused') | map(attribute='entity_id') | first %}
       {% if timer_id %}
@@ -22,11 +23,13 @@ checks:
       {% endif %}
     fail_response: "No paused timers."
 
+intent:
+  name: HassUnpauseTimer
+
 actions:
   - action: timer.start
     target:
       entity_id: "{{ checks.timer_id }}"
-
 
 response: |
   Timer resumed.
@@ -39,5 +42,5 @@ tests:
 
   examples:
     - sentences:
-        - Continue the timer.
+        - Continue on with the timer.
       response: "Timer resumed."

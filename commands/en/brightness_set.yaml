@@ -35,6 +35,12 @@ checks:
     fail_response: |
       Voice satellite is not in an area.
 
+intent:
+  name: HassLightSet
+  slots:
+    area: "{{ checks.area_id }}"
+    brightness: "{{ slots.brightness_pct }}"
+
 actions:
   - action: "light.turn_on"
     target:
