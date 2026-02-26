@@ -409,7 +409,8 @@ class EventHandler(AsyncEventHandler):
         if variables is None:
             variables = {}
 
-        result = self.env.from_string(template).render(**variables)
+        _LOGGER.debug("Rendering template: '%s' with variables %s", template, variables)
+        result = self.env.from_string(template).render(**variables, min=min, max=max)
         if isinstance(result, str):
             result = " ".join(result.strip().split())
 

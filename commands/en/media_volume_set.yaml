@@ -1,0 +1,99 @@
+---
+language: en
+
+name: Set volume
+description: Set the volume of playing media player
+
+templates:
+  expansion_rules:
+    percent: "([ ]%)|( percent)"
+  lists:
+    volume:
+      range:
+        from: 0
+        to: 100
+  data:
+    - sentences:
+        - "set [the] volume to {volume:volume_level}[<percent>]"
+
+examples:
+  - "set volume to 50 percent"
+  - "volume 50%"
+
+extractors:
+  - name: number
+    slot: volume_level
+
+checks:
+  - name: Playing
+    check: |
+      {% set ns = namespace(winner=None) %}
+
+      {% set player_buckets = [] %}
+      {% if satellite_id %}
+        {# Prioritize the satellite's media player or media players in the same area #}
+        {% set player_buckets = player_buckets + [device_entities(device_id(satellite_id)) | expand | list] %}
+        {% set player_buckets = player_buckets + [area_entities(area_id(satellite_id)) | expand | list] %}
+      {% endif %}
+      {% set player_buckets = player_buckets + [states.media_player | list] %}
+
+      {# Filter by state and supported features #}
+      {% set VOLUME_SET = 4 %}
+      {% for bucket in player_buckets %}
+        {% set playing_players = bucket
+          | selectattr('attributes.supported_features', 'defined')
+          | selectattr('state', 'eq', 'playing')
+          | sort(attribute='last_changed', reverse=True)
+          | list
+        %}
+        {% for player in playing_players %}
+          {% if (player.attributes.supported_features // VOLUME_SET) is odd %}
+            {% set ns.winner = player %}
+            {% break %}
+          {% endif %}
+        {% endfor %}
+
+        {% if ns.winner %}
+          {% break %}
+        {% endif %}
+      {% endfor %}
+
+      {% if ns.winner %}
+        {{ { 'entity_id': ns.winner.entity_id, 'name': ns.winner.attributes.friendly_name | default('') } }}
+      {% endif %}
+    fail_response: |
+      No media player is playing.
+
+intent:
+  name: HassSetVolume
+  slots:
+    volume_level: "{{ max(0, min(100, slots.volume_level)) | int }}"
+
+actions:
+  - action: "media_player.volume_set"
+    target:
+      entity_id: "{{ checks.entity_id }}"
+    data:
+      volume_level: "{{ max(0, min(1, (slots.volume_level | float) / 100)) }}"
+
+response: |
+  {% if checks.name %}
+    Volume set to {{ slots.volume_level | int }} percent on {{ checks.name }}.
+  {% else %}
+    Volume set to {{ slots.volume_level | int }} percent.
+  {% endif %}
+
+tests:
+  templates:
+    - sentences:
+        - "set volume to 30%"
+        - "set the volume to thirty percent"
+      response: "Volume set to 30 percent."
+      slots:
+        volume_level: 30
+  examples:
+    - sentences:
+        - "volume twenty-five percent"
+      response: "Volume set to 25 percent."
+      slots:
+        volume_level: 25
