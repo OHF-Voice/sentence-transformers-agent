@@ -1,0 +1,87 @@
+---
+language: en
+
+name: Volume up
+description: Increase volume on playing media player
+
+templates:
+  data:
+    - sentences:
+        - "volume up"
+        - "turn up [the] volume"
+        - "increase [the] volume"
+
+examples:
+  - "volume up"
+  - "turn up the volume"
+  - "make the music louder"
+
+checks:
+  - name: Playing
+    check: |
+      {% set ns = namespace(winner=None) %}
+
+      {% set player_buckets = [] %}
+      {% if satellite_id %}
+        {# Prioritize the satellite's media player or media players in the same area #}
+        {% set player_buckets = player_buckets + [device_entities(device_id(satellite_id)) | expand | list] %}
+        {% set player_buckets = player_buckets + [area_entities(area_id(satellite_id)) | expand | list] %}
+      {% endif %}
+      {% set player_buckets = player_buckets + [states.media_player | list] %}
+
+      {# Filter by state and supported features #}
+      {% set VOLUME_STEP = 1024 %}
+      {% for bucket in player_buckets %}
+        {% set playing_players = bucket
+          | selectattr('attributes.supported_features', 'defined')
+          | selectattr('state', 'eq', 'playing')
+          | sort(attribute='last_changed', reverse=True)
+          | list
+        %}
+        {% for player in playing_players %}
+          {% if (player.attributes.supported_features // VOLUME_STEP) is odd %}
+            {% set ns.winner = player %}
+            {% break %}
+          {% endif %}
+        {% endfor %}
+
+        {% if ns.winner %}
+          {% break %}
+        {% endif %}
+      {% endfor %}
+
+      {% if ns.winner %}
+        {{ { 'entity_id': ns.winner.entity_id, 'name': ns.winner.attributes.friendly_name | default('') } }}
+      {% endif %}
+    fail_response: |
+      No media player is playing.
+
+intent:
+  name: HassSetVolumeRelative
+  slots:
+    volume_step: "up"
+
+actions:
+  - action: "media_player.volume_up"
+    target:
+      entity_id: "{{ checks.entity_id }}"
+
+response: |
+  {% if checks.name %}
+    Turned up volume on {{ checks.name }}.
+  {% else %}
+    Turned up volume.
+  {% endif %}
+
+tests:
+  templates:
+    - sentences:
+        - "volume up"
+        - "turn up the volume"
+        - "increase the volume"
+      response: "Turned up volume."
+  examples:
+    - sentences:
+        - "louder"
+        - "turn up the music"
+      response: "Turned up volume."
