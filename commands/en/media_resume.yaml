@@ -55,7 +55,6 @@ checks:
     fail_response: |
       No media player is paused.
 
-
 actions:
   - action: "media_player.media_play"
     target:

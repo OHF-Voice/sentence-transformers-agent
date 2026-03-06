@@ -1,22 +1,18 @@
 import argparse
 import asyncio
 import logging
-from collections.abc import Mapping
 from functools import partial
-from typing import Any, Dict, List, Optional, Union
+from typing import Optional
 
 from wyoming.asr import Transcript
 from wyoming.event import Event
 from wyoming.handle import Handled, NotHandled
 from wyoming.info import Attribution, Describe, HandleModel, HandleProgram, Info
-from wyoming.intent import Entity, Intent
 from wyoming.server import AsyncEventHandler, AsyncServer
 
 from .agent import async_converse
-from .command_matcher import CommandMatch
 from .hass_api import HomeAssistant
 from .loader import CommandLoader
-from .util import get_environment, is_template_string
 
 _LOGGER = logging.getLogger()
 
@@ -83,7 +79,6 @@ class EventHandler(AsyncEventHandler):
         self.hass = hass
         self.loader = loader
         self.args = cli_args
-        self.env = get_environment()
 
     async def handle_event(self, event: Event) -> bool:
         try:

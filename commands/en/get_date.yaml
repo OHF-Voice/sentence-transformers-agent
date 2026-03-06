@@ -31,7 +31,6 @@ response: |
 
   {{ now().strftime("%B ") }}{{ day }}{{ suffix }}, {{ now().year }}
 
-
 tests:
   templates:
     - sentences:

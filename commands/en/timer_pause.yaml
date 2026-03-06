@@ -23,12 +23,10 @@ checks:
       {% endif %}
     fail_response: "No running timers."
 
-
 actions:
   - action: timer.pause
     target:
       entity_id: "{{ checks.timer_id }}"
-
 
 response: |
   Timer paused.

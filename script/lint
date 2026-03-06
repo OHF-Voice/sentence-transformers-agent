@@ -27,3 +27,4 @@ subprocess.check_call(
 subprocess.check_call([python_exe, "-m", "flake8"] + _LINT_DIRS, cwd=_PROGRAM_DIR)
 subprocess.check_call([python_exe, "-m", "pylint"] + _LINT_DIRS, cwd=_PROGRAM_DIR)
 subprocess.check_call([python_exe, "-m", "mypy"] + _LINT_DIRS, cwd=_PROGRAM_DIR)
+subprocess.check_call(["prettier", "--check", "--log-level", "silent", "commands/**/*.yaml"], cwd=_PROGRAM_DIR)

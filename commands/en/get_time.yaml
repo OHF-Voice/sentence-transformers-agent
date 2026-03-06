@@ -20,7 +20,6 @@ examples:
 response: |
   {{ now().strftime("%I")|int }}:{{ now().strftime("%M %p") }}
 
-
 tests:
   templates:
     - sentences:

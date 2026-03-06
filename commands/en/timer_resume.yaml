@@ -23,7 +23,6 @@ checks:
       {% endif %}
     fail_response: "No paused timers."
 
-
 actions:
   - action: timer.start
     target:

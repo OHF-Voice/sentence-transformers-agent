@@ -35,7 +35,6 @@ checks:
     fail_response: |
       Voice satellite is not in an area.
 
-
 actions:
   - action: "light.turn_on"
     target:

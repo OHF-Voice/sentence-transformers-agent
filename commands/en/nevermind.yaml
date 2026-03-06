@@ -13,7 +13,6 @@ examples:
   - "nevermind"
   - "ignore that"
 
-
 tests:
   templates:
     - sentences:

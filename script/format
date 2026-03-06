@@ -19,3 +19,4 @@ else:
 
 subprocess.check_call([python_exe, "-m", "black"] + _FORMAT_DIRS)
 subprocess.check_call([python_exe, "-m", "isort"] + _FORMAT_DIRS)
+subprocess.check_call(["prettier", "--write", "--log-level", "silent", "commands/**/*.yaml"], cwd=_PROGRAM_DIR)

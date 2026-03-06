@@ -58,7 +58,6 @@ checks:
       {% endif %}
     fail_response: "No timers."
 
-
 actions:
   - action: timer.start
     target:
@@ -69,7 +68,6 @@ actions:
         {% set minutes = slots.minutes | default(0) | int %}
         {% set seconds = slots.seconds | default(0) | int %}
         {{ (hours * 60 * 60) + (minutes * 60) + seconds }}
-
 
 response: |
   {% set hours = slots.hours | default(0) | int %}
