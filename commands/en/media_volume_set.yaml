@@ -64,10 +64,6 @@ checks:
     fail_response: |
       No media player is playing.
 
-intent:
-  name: HassSetVolume
-  slots:
-    volume_level: "{{ max(0, min(100, slots.volume_level)) | int }}"
 
 actions:
   - action: "media_player.volume_set"

@@ -23,8 +23,6 @@ checks:
       {% endif %}
     fail_response: "No running or paused timers."
 
-intent:
-  name: HassCancelTimer
 
 actions:
   - action: timer.cancel

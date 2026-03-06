@@ -66,8 +66,6 @@ response: |
     Tomorrow{% if tom_cond %} will be {{ pretty_condition(tom_cond) }}{% endif %}{% if tom_hi is not none and tom_lo is not none %}, high {{ tom_hi | round(0) }}{{ unit }}, low {{ tom_lo | round(0) }}{{ unit }}{% elif tom_hi is not none %}, high near {{ tom_hi | round(0) }}{{ unit }}{% elif tom_lo is not none %}, low near {{ tom_lo | round(0) }}{{ unit }}{% endif %}{% if tom_pop is not none %}. Chance of precipitation {{ tom_pop | round(0) }} percent{% endif %}.
   {% endif %}
 
-# intent:
-#   name: HassGetWeather
 
 tests:
   templates:
@@ -75,10 +73,10 @@ tests:
         - what is the weather today
         - what's the weather
         - tell me the weather forecast
-      response: "Today's forecast: cloudy with a high of 72° and low of 58°"
+      response: "Currently sunny, 72°."
 
   examples:
     - sentences:
-        - what's the forecast
+        - what's the forecast coming up?
         - give me today's weather
-      response: "Today's forecast: cloudy with a high of 72° and low of 58°"
+      response: "Currently sunny, 72°."

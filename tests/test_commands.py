@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -47,16 +47,38 @@ def render_response(
     if variables is None:
         variables = {}
 
+    def as_timestamp(d: datetime) -> float:
+        return d.timestamp()
+
     variables["now"] = lambda: _TEST_DATETIME
-    variables["checks"] = {}
+    variables["as_timestamp"] = as_timestamp
+    variables["checks"] = {
+        "timer_id": "timer.test_timer",
+        "weather_id": "weather.test_weather",
+    }
 
     def states(entity_id: str) -> str:
         if entity_id.startswith("timer."):
             return "active"
 
+        if entity_id.startswith("weather."):
+            return "sunny"
+
         return "unknown"
 
+    def state_attr(entity_id: str, attr_name: str) -> Any:
+        if entity_id.startswith("timer."):
+            if attr_name == "finishes_at":
+                return _TEST_DATETIME + timedelta(minutes=5, seconds=30)
+
+        if entity_id.startswith("weather."):
+            if attr_name == "temperature":
+                return 72
+
+        return None
+
     variables["states"] = states
+    variables["state_attr"] = state_attr
 
     return env.from_string(response).render(**variables).strip()
 

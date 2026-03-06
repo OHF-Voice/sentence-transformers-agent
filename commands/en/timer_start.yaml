@@ -58,12 +58,6 @@ checks:
       {% endif %}
     fail_response: "No timers."
 
-intent:
-  name: HassStartTimer
-  slots:
-    hours: "{{ slots.hours | default(0) | int }}"
-    minutes: "{{ slots.minutes | default(0) | int }}"
-    seconds: "{{ slots.seconds | default(0) | int }}"
 
 actions:
   - action: timer.start

@@ -1,9 +1,9 @@
 import logging
 from collections.abc import Mapping
-from typing import Optional, Tuple, Any, Dict
+from typing import Any, Dict, Optional, Tuple
 
-from .loader import CommandLoader
 from .hass_api import HomeAssistant
+from .loader import CommandLoader
 from .util import get_environment, is_template_string
 
 _LOGGER = logging.getLogger(__name__)

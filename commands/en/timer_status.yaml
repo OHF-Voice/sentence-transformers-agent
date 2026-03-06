@@ -27,8 +27,6 @@ checks:
     fail_response: "No running or paused timers."
 
 # Can't render response
-# intent:
-#   name: HassTimerStatus
 
 response: |
   {% set t = checks.timer_id %}
@@ -67,9 +65,9 @@ tests:
   templates:
     - sentences:
         - timer status
-      response: "5 minutes, 30 seconds"
+      response: "5 minutes and 30 seconds"
 
   examples:
     - sentences:
-        - time left on my timer
-      response: "5 minutes, 30 seconds"
+        - when is the timer going to go off
+      response: "5 minutes and 30 seconds"

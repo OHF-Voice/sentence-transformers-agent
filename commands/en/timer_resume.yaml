@@ -23,8 +23,6 @@ checks:
       {% endif %}
     fail_response: "No paused timers."
 
-intent:
-  name: HassUnpauseTimer
 
 actions:
   - action: timer.start

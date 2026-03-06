@@ -23,8 +23,6 @@ checks:
       {% endif %}
     fail_response: "No running timers."
 
-intent:
-  name: HassPauseTimer
 
 actions:
   - action: timer.pause

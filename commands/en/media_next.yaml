@@ -58,10 +58,6 @@ checks:
     fail_response: |
       No media player is playing.
 
-intent:
-  name: HassMediaNext
-  slots:
-    name: "{{ checks.entity_id }}"
 
 actions:
   - action: "media_player.media_next_track"

@@ -20,8 +20,6 @@ examples:
 response: |
   {{ now().strftime("%I")|int }}:{{ now().strftime("%M %p") }}
 
-intent:
-  name: HassGetCurrentTime
 
 tests:
   templates:

@@ -12,11 +12,11 @@ from wyoming.info import Attribution, Describe, HandleModel, HandleProgram, Info
 from wyoming.intent import Entity, Intent
 from wyoming.server import AsyncEventHandler, AsyncServer
 
-from .command_matcher import CommandMatch
-from .loader import CommandLoader
-from .hass_api import HomeAssistant
-from .util import get_environment, is_template_string
 from .agent import async_converse
+from .command_matcher import CommandMatch
+from .hass_api import HomeAssistant
+from .loader import CommandLoader
+from .util import get_environment, is_template_string
 
 _LOGGER = logging.getLogger()
 

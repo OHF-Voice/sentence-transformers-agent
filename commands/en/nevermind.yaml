@@ -13,8 +13,6 @@ examples:
   - "nevermind"
   - "ignore that"
 
-intent:
-  name: HassNevermind
 
 tests:
   templates:
