@@ -3,8 +3,8 @@ from collections.abc import Mapping
 from typing import Any, Dict, Optional, Tuple
 
 from .hass_api import HomeAssistant
-from .loader import CommandLoader
-from .util import get_environment, is_template_string
+from .util import get_environment, is_template_string, normalize_language
+from .state import AppState
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -15,15 +15,16 @@ async def async_converse(
     hass: HomeAssistant,
     text: str,
     language: str,
-    loader: CommandLoader,
+    state: AppState,
     satellite_id: Optional[str] = None,
 ) -> Tuple[bool, str]:
-    matcher = loader.get_matcher(language)
+    language = normalize_language(language)
+    matcher = state.loader.get_matcher(language)
     if matcher is None:
         return (False, "Language not supported")
 
     # Match command
-    result = matcher.match(text)
+    result = matcher.match(text, disabled_commands=state.disabled_commands[language])
     if result is None:
         return (False, "Command not recognized")
 

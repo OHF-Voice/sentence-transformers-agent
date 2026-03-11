@@ -133,7 +133,7 @@ class EventHandler(AsyncEventHandler):
                 self.hass,
                 text,
                 language=lang,
-                loader=self.state.loader,
+                state=self.state,
                 satellite_id=satellite_id,
             )
             if not success:

@@ -5,7 +5,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Collection, Dict, List, Optional, Union
 
 import lingua_franca
 import numpy as np
@@ -221,13 +221,21 @@ class CommandMatcher:
             else:
                 self.centroids = np.vstack((self.centroids, centroid[0]))
 
-    def match(self, text: str, threshold: float = _THRESHOLD) -> Optional[CommandMatch]:
+    def match(
+        self,
+        text: str,
+        threshold: float = _THRESHOLD,
+        disabled_commands: Optional[Collection[str]] = None,
+    ) -> Optional[CommandMatch]:
         if not self.all_commands:
             return None  # no commands
 
         # Check for template match first
         for command in self.all_commands:
             if not command.templates:
+                continue
+
+            if disabled_commands and (command.name in disabled_commands):
                 continue
 
             intent_result = recognize_best(text, command.templates)
@@ -254,27 +262,33 @@ class CommandMatcher:
 
         sims = (self.centroids @ q.T).squeeze(-1)  # shape (N,)
         order = np.argsort(-sims)  # descending
-        best_idx = order[0]
-        best_score = float(sims[best_idx])
-        if best_score < threshold:
-            # Below threshold
-            _LOGGER.debug(
-                "Command was below threshold: text=%s, score=%s, threshold=%s",
-                text,
-                best_score,
-                threshold,
-            )
-            return None
+        for best_idx in order:
+            best_score = float(sims[best_idx])
+            if best_score < threshold:
+                # Below threshold
+                _LOGGER.debug(
+                    "Command was below threshold: text=%s, score=%s, threshold=%s",
+                    text,
+                    best_score,
+                    threshold,
+                )
+                return None
 
-        best_command = self.centroid_commands[best_idx]
+            best_command = self.centroid_commands[best_idx]
+            if disabled_commands and (best_command.name in disabled_commands):
+                continue
 
-        # Run extractors
-        best_command_data: Dict[str, Any] = {}
-        if best_command.extractors:
-            for extractor_func in best_command.extractors:
-                best_command_data = extractor_func(text=text, data=best_command_data)
+            # Run extractors
+            best_command_data: Dict[str, Any] = {}
+            if best_command.extractors:
+                for extractor_func in best_command.extractors:
+                    best_command_data = extractor_func(
+                        text=text, data=best_command_data
+                    )
 
-        return CommandMatch(best_command, data=best_command_data)
+            return CommandMatch(best_command, data=best_command_data)
+
+        return None
 
 
 def l2_normalize(x: np.ndarray, axis: int = -1, eps: float = 1e-12) -> np.ndarray:

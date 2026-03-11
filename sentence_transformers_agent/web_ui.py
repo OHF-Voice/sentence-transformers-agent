@@ -5,7 +5,6 @@ from flask import (
     Flask,
     render_template,
     jsonify,
-    send_file,
     redirect,
     url_for,
     request,
@@ -13,6 +12,7 @@ from flask import (
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .state import AppState
+from .util import normalize_language
 
 _LOGGER = logging.getLogger()
 
@@ -88,12 +88,15 @@ def get_flask_app(state: AppState) -> Flask:
     @flask_app.route("/recognize/<language>", methods=["POST"])
     def recognize(language: str):
         """Recognize a command from text."""
+        language = normalize_language(language)
         matcher = state.loader.get_matcher(language)
         if matcher is None:
             return jsonify({"type": "error", "error": "Language not supported"})
 
         text = request.get_data(as_text=True)
-        command_match = matcher.match(text)
+        command_match = matcher.match(
+            text, disabled_commands=state.disabled_commands[language]
+        )
 
         if command_match is None:
             return jsonify({"type": "error", "error": "No match"})
