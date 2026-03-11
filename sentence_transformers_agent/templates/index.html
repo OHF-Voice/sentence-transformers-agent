@@ -54,11 +54,28 @@
             font-size: 14px;
             color: #666;
         }
-        tr.example-row, tr.template-row {
+        tr.example-header, tr.template-header {
             display: none;
-            background-color: #fafafa;
+            background-color: #f5f5f5;
         }
-        tr.example-row.expanded, tr.template-row.expanded {
+        tr.example-header td, tr.template-header td {
+            padding-left: 20px;
+            color: #444;
+            font-weight: bold;
+        }
+        tr.example-header.expanded, tr.template-header.expanded {
+            display: table-row;
+        }
+        tr.example-content, tr.template-content {
+            display: none;
+            background-color: #e8f4f8;
+        }
+        tr.example-content td, tr.template-content td {
+            padding-left: 60px;
+            color: #555;
+            font-weight: normal;
+        }
+        tr.example-content.expanded, tr.template-content.expanded {
             display: table-row;
         }
         .no-commands {
@@ -266,7 +283,7 @@
                             if (e.target.type !== 'checkbox') {
                                 this.classList.toggle('expanded');
                                 let sibling = this.nextElementSibling;
-                                while (sibling && (sibling.classList.contains('example-row') || sibling.classList.contains('template-row'))) {
+                                while (sibling && (sibling.classList.contains('example-header') || sibling.classList.contains('template-header') || sibling.classList.contains('example-content') || sibling.classList.contains('template-content'))) {
                                     sibling.classList.toggle('expanded');
                                     sibling = sibling.nextElementSibling;
                                 }
@@ -276,13 +293,13 @@
                         
                         if (cmd.examples && cmd.examples.length > 0) {
                             const exampleRow = document.createElement('tr');
-                            exampleRow.className = 'example-row';
+                            exampleRow.className = 'example-header';
                             exampleRow.innerHTML = `<td colspan="3"><strong>Examples:</strong></td>`;
                             tbody.appendChild(exampleRow);
                             
                             cmd.examples.forEach(ex => {
                                 const exRow = document.createElement('tr');
-                                exRow.className = 'example-row';
+                                exRow.className = 'example-content';
                                 const exCell = document.createElement('td');
                                 exCell.colSpan = 3;
                                 exCell.textContent = ex;
@@ -293,13 +310,13 @@
                         
                         if (cmd.templates && cmd.templates.length > 0) {
                             const templateRow = document.createElement('tr');
-                            templateRow.className = 'template-row';
+                            templateRow.className = 'template-header';
                             templateRow.innerHTML = `<td colspan="3"><strong>Templates:</strong></td>`;
                             tbody.appendChild(templateRow);
                             
                             cmd.templates.forEach(tpl => {
                                 const tplRow = document.createElement('tr');
-                                tplRow.className = 'template-row';
+                                tplRow.className = 'template-content';
                                 const tplCell = document.createElement('td');
                                 tplCell.colSpan = 3;
                                 tplCell.textContent = tpl;
