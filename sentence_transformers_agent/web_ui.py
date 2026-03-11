@@ -22,14 +22,14 @@ class IngressPrefixMiddleware:
         return self.app(environ, start_response)
 
 
-def get_app(state: AppState) -> Flask:
+def get_flask_app(state: AppState) -> Flask:
     flask_app = Flask(__name__, template_folder=str(BASE_DIR / "templates"))
     flask_app.wsgi_app = ProxyFix(flask_app.wsgi_app, x_proto=1, x_host=1)
     flask_app.wsgi_app = IngressPrefixMiddleware(flask_app.wsgi_app)
 
     @flask_app.route("/")
     def index():
-        return redirect(render_template("index.html", state=state))
+        return render_template("index.html", state=state)
 
     @flask_app.route("/reload")
     def reload():
