@@ -42,10 +42,15 @@ def get_flask_app(state: AppState) -> Flask:
     def index() -> str:
         return render_template("index.html", state=state)
 
+    @flask_app.route("/recognize")
+    def recognize_page() -> str:
+        """Recognition test page."""
+        return render_template("recognize.html", state=state)
+
     @flask_app.route("/reload/<language>")
     def reload(language: str):
         """Forces matchers to be reloaded on next use."""
-        state.loader.clear_matchers(language)
+        state.loader.clear_matchers()
         return redirect(url_for("index"))
 
     @flask_app.route("/api/languages")

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Sentence Transformers Agent</title>
+    <title>Commands</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -17,6 +17,56 @@
             font-size: 16px;
             margin-bottom: 20px;
             width: 100%;
+        }
+        .nav-link {
+            display: inline-block;
+            margin-bottom: 20px;
+            padding: 10px 20px;
+            background-color: #4CAF50;
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+        }
+        .nav-link:hover {
+            background-color: #45a049;
+        }
+        .header {
+            margin-bottom: 30px;
+        }
+        .tabs {
+            display: inline-flex;
+            border-bottom: 2px solid #ddd;
+        }
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            border: none;
+            background: none;
+            font-size: 16px;
+            color: #666;
+            position: relative;
+            top: 2px;
+            text-decoration: none;
+        }
+        .tab:hover {
+            color: #333;
+            background-color: transparent;
+        }
+        .tab.active {
+            color: #4CAF50;
+            font-weight: bold;
+        }
+        .tab.active:before {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background-color: #4CAF50;
+        }
+        button:focus {
+            outline: none;
         }
         table {
             width: 100%;
@@ -61,7 +111,14 @@
     </style>
 </head>
 <body>
-    <h1>Sentence Transformers Agent</h1>
+    <div class="header">
+        <div class="tabs">
+            <button class="tab active">Commands</button>
+            <button class="tab" onclick="window.location.href='/recognize'">Test</button>
+        </div>
+    </div>
+    
+    <h1>Commands</h1>
     
     <label for="language-select"><strong>Select Language:</strong></label>
     <select id="language-select" onchange="loadCommands()">
