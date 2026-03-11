@@ -106,7 +106,9 @@ def get_flask_app(state: AppState) -> Flask:
             return jsonify({"type": "error", "error": "Language not supported"})
 
         text = request.get_data(as_text=True)
-        command_match = matcher.match(text)
+        command_match = matcher.match(
+            text, disabled_commands=state.disabled_commands.get(language)
+        )
 
         if command_match is None:
             return jsonify({"type": "error", "error": "No match"})

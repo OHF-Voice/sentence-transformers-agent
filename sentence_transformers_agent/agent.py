@@ -24,7 +24,9 @@ async def async_converse(
         return (False, "Language not supported")
 
     # Match command
-    result = matcher.match(text, disabled_commands=state.disabled_commands[language])
+    result = matcher.match(
+        text, disabled_commands=state.disabled_commands.get(language)
+    )
     if result is None:
         return (False, "Command not recognized")
 

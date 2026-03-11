@@ -21,28 +21,19 @@
         button:focus {
             outline: none;
         }
-        .save-container {
-            margin-bottom: 20px;
-        }
-        .save-btn {
-            padding: 10px 20px;
-            font-size: 16px;
-            background-color: #4CAF50;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-        }
-        .save-btn:hover {
-            background-color: #45a049;
-        }
+
         table {
             width: 100%;
             border-collapse: collapse;
+            table-layout: auto;
         }
         th {
             background-color: #f5f5f5;
             font-weight: bold;
+            text-align: left;
+        }
+        th:first-child {
+            width: 50px;
         }
         tr.command-row {
             cursor: pointer;
@@ -55,17 +46,17 @@
             border-bottom: 1px solid #ddd;
         }
         tr.command-row td:first-child {
-            font-weight: bold;
-        }
-        tr.example-row, tr.template-row {
-            display: none;
-            background-color: #fafafa;
+            text-align: center;
         }
         tr.example-row td, tr.template-row td {
             padding: 8px 20px;
             border-bottom: 1px solid #eee;
             font-size: 14px;
             color: #666;
+        }
+        tr.example-row, tr.template-row {
+            display: none;
+            background-color: #fafafa;
         }
         tr.example-row.expanded, tr.template-row.expanded {
             display: table-row;
@@ -92,7 +83,8 @@
             border-radius: 4px;
             box-sizing: border-box;
         }
-        .recognize-btn {
+        .recognize-btn-fixed {
+            width: 120px;
             padding: 12px 24px;
             font-size: 16px;
             background-color: #4CAF50;
@@ -100,11 +92,12 @@
             border: none;
             border-radius: 4px;
             cursor: pointer;
+            vertical-align: top;
         }
-        .recognize-btn:hover {
+        .recognize-btn-fixed:hover {
             background-color: #45a049;
         }
-        .recognize-btn:disabled {
+        .recognize-btn-fixed:disabled {
             background-color: #cccccc;
             cursor: not-allowed;
         }
@@ -141,11 +134,23 @@
         .test-row {
             display: flex;
             align-items: flex-end;
-            gap: 20px;
+            gap: 15px;
             margin-bottom: 20px;
         }
-        .test-row input[type="text"] {
+        .test-row .test-input-wrapper {
             flex: 1;
+        }
+        .test-row .test-input-wrapper label {
+            display: block;
+            margin-bottom: 5px;
+        }
+        .test-row .test-input-wrapper input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
         }
     </style>
 </head>
@@ -156,17 +161,13 @@
     <select id="language-select" onchange="loadCommands(); updateTestButtonState()">
         <option value="">Loading languages...</option>
     </select>
-    
-    <div class="save-container">
-        <button id="save-btn" class="save-btn" onclick="saveDisabledCommands()" disabled>Save Disabled Commands</button>
-    </div>
 
     <div class="test-row">
-        <div style="flex: 1;">
-            <label for="text-input">Enter Text:</label>
+        <div class="test-input-wrapper">
+            <label for="text-input">Test Text:</label>
             <input type="text" id="text-input" placeholder="Enter text to recognize..." onkeypress="handleEnter(event)">
         </div>
-        <button id="recognize-btn" class="recognize-btn" onclick="recognize()" disabled>Recognize</button>
+        <button id="recognize-btn" class="recognize-btn-fixed" onclick="recognize()" disabled>Recognize</button>
     </div>
 
     <div id="result"></div>
@@ -174,7 +175,7 @@
     <table id="commands-table" style="display: none;">
         <thead>
             <tr>
-                <th style="width: 50px;">Select</th>
+                <th style="width: 50px;">&nbsp;</th>
                 <th>Name</th>
                 <th>Description</th>
             </tr>
@@ -219,7 +220,6 @@
                 document.getElementById('commands-table').style.display = 'none';
                 document.getElementById('no-commands').style.display = 'none';
                 currentLanguage = '';
-                document.getElementById('save-btn').disabled = true;
                 return;
             }
 
@@ -248,7 +248,7 @@
                         checkbox.id = `cmd_${cmd.name}`;
                         checkbox.checked = !cmd.disabled;
                         checkbox.onchange = function() {
-                            updateSaveButton();
+                            saveDisabledCommands();
                         };
                         selectCell.appendChild(checkbox);
                         
@@ -277,14 +277,14 @@
                         if (cmd.examples && cmd.examples.length > 0) {
                             const exampleRow = document.createElement('tr');
                             exampleRow.className = 'example-row';
-                            exampleRow.innerHTML = `<td colspan="2"><strong>Examples:</strong></td>`;
+                            exampleRow.innerHTML = `<td colspan="3"><strong>Examples:</strong></td>`;
                             tbody.appendChild(exampleRow);
                             
                             cmd.examples.forEach(ex => {
                                 const exRow = document.createElement('tr');
                                 exRow.className = 'example-row';
                                 const exCell = document.createElement('td');
-                                exCell.colSpan = 2;
+                                exCell.colSpan = 3;
                                 exCell.textContent = ex;
                                 exRow.appendChild(exCell);
                                 tbody.appendChild(exRow);
@@ -294,14 +294,14 @@
                         if (cmd.templates && cmd.templates.length > 0) {
                             const templateRow = document.createElement('tr');
                             templateRow.className = 'template-row';
-                            templateRow.innerHTML = `<td colspan="2"><strong>Templates:</strong></td>`;
+                            templateRow.innerHTML = `<td colspan="3"><strong>Templates:</strong></td>`;
                             tbody.appendChild(templateRow);
                             
                             cmd.templates.forEach(tpl => {
                                 const tplRow = document.createElement('tr');
                                 tplRow.className = 'template-row';
                                 const tplCell = document.createElement('td');
-                                tplCell.colSpan = 2;
+                                tplCell.colSpan = 3;
                                 tplCell.textContent = tpl;
                                 tplRow.appendChild(tplCell);
                                 tbody.appendChild(tplRow);
@@ -317,17 +317,6 @@
                 document.getElementById('no-commands').style.display = 'block';
                 document.getElementById('no-commands').textContent = 'Error loading commands.';
             }
-        }
-
-        function updateSaveButton() {
-            const select = document.getElementById('language-select');
-            const language = select.value;
-            if (!language) {
-                document.getElementById('save-btn').disabled = true;
-                return;
-            }
-            
-            document.getElementById('save-btn').disabled = false;
         }
 
         function updateTestButtonState() {
@@ -414,6 +403,8 @@
 
         async function saveDisabledCommands() {
             const language = currentLanguage;
+            if (!language) return;
+            
             const checkboxes = document.querySelectorAll(`#commands-body input[type="checkbox"]`);
             const disabledNames = [];
             
@@ -424,21 +415,15 @@
             });
             
             try {
-                const response = await fetch(`/api/commands/${language}/disabled`, {
+                await fetch(`/api/commands/${language}/disabled`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify({ disabled: disabledNames })
                 });
-                
-                if (response.ok) {
-                    alert('Disabled commands saved!');
-                    updateSaveButton();
-                }
             } catch (error) {
                 console.error('Error saving disabled commands:', error);
-                alert('Error saving disabled commands');
             }
         }
 
