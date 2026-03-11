@@ -78,6 +78,19 @@
         tr.example-content.expanded, tr.template-content.expanded {
             display: table-row;
         }
+        tr.source-file-row {
+            display: none;
+            background-color: #fafafa;
+        }
+        tr.source-file-row td {
+            padding: 8px 20px;
+            font-size: 12px;
+            color: #888;
+            font-style: italic;
+        }
+        tr.source-file-row.expanded {
+            display: table-row;
+        }
         .no-commands {
             color: #666;
             font-style: italic;
@@ -283,13 +296,24 @@
                             if (e.target.type !== 'checkbox') {
                                 this.classList.toggle('expanded');
                                 let sibling = this.nextElementSibling;
-                                while (sibling && (sibling.classList.contains('example-header') || sibling.classList.contains('template-header') || sibling.classList.contains('example-content') || sibling.classList.contains('template-content'))) {
+                                while (sibling && (sibling.classList.contains('source-file-row') || sibling.classList.contains('example-header') || sibling.classList.contains('template-header') || sibling.classList.contains('example-content') || sibling.classList.contains('template-content'))) {
                                     sibling.classList.toggle('expanded');
                                     sibling = sibling.nextElementSibling;
                                 }
                             }
                         };
                         tbody.appendChild(row);
+                        
+                        if (cmd.source_file) {
+                            const sourceRow = document.createElement('tr');
+                            sourceRow.className = 'source-file-row';
+                            const sourceCell = document.createElement('td');
+                            sourceCell.colSpan = 3;
+                            const fileName = cmd.source_file.split('/').pop();
+                            sourceCell.textContent = `Source: ${fileName}`;
+                            sourceRow.appendChild(sourceCell);
+                            tbody.appendChild(sourceRow);
+                        }
                         
                         if (cmd.examples && cmd.examples.length > 0) {
                             const exampleRow = document.createElement('tr');

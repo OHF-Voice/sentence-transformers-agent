@@ -76,6 +76,7 @@ class Command:
     checks: Optional[List[CommandCheck]] = None
     actions: Optional[List[CommandAction]] = None
     intent: Optional[CommandIntent] = None
+    source_file: Optional[str] = None
 
     def add_templates(self, sentences: List[str]) -> "Command":
         self.templates = Intents(

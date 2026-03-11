@@ -123,7 +123,9 @@ class CommandLoader:
                     _LOGGER.debug("Skipping disabled command file: %s", command_path)
                     continue
 
-                matcher.add(Command.from_dict(command_dict))
+                command = Command.from_dict(command_dict)
+                command.source_file = str(command_path)
+                matcher.add(command)
 
         self.matchers[language] = matcher
         return matcher

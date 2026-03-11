@@ -71,6 +71,7 @@ def get_flask_app(state: AppState) -> Flask:
                     "examples": cmd.examples or [],
                     "templates": templates,
                     "disabled": cmd.name in disabled_set,
+                    "source_file": cmd.source_file,
                 }
             )
 
