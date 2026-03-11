@@ -42,12 +42,7 @@ def get_flask_app(state: AppState) -> Flask:
     def index() -> str:
         return render_template("index.html", state=state)
 
-    @flask_app.route("/recognize")
-    def recognize_page() -> str:
-        """Recognition test page."""
-        return render_template("recognize.html", state=state)
-
-    @flask_app.route("/reload/<language>")
+    @flask_app.route("/api/reload/<language>")
     def reload(language: str):
         """Forces matchers to be reloaded on next use."""
         state.loader.clear_matchers()
@@ -65,6 +60,8 @@ def get_flask_app(state: AppState) -> Flask:
         if not matcher:
             return jsonify([])
 
+        disabled_set = state.disabled_commands.get(language, set())
+
         command_list = []
         for cmd in matcher.all_commands:
             templates = []
@@ -80,10 +77,25 @@ def get_flask_app(state: AppState) -> Flask:
                     "description": cmd.description or "",
                     "examples": cmd.examples or [],
                     "templates": templates,
+                    "disabled": cmd.name in disabled_set,
                 }
             )
 
         return jsonify(sorted(command_list, key=lambda x: x["name"]))
+
+    @flask_app.route("/api/commands/<language>/disabled", methods=["POST"])
+    def set_disabled_commands(language: str):
+        """Set the disabled commands for a language."""
+        data = request.get_json()
+        disabled_names = data.get("disabled", [])
+        state.disabled_commands[language] = set(disabled_names)
+        return jsonify({"success": True})
+
+    @flask_app.route("/api/commands/<language>/disabled")
+    def get_disabled_commands(language: str):
+        """Get the disabled commands for a language."""
+        disabled_set = state.disabled_commands.get(language, set())
+        return jsonify(list(disabled_set))
 
     @flask_app.route("/recognize/<language>", methods=["POST"])
     def recognize(language: str):
@@ -94,9 +106,7 @@ def get_flask_app(state: AppState) -> Flask:
             return jsonify({"type": "error", "error": "Language not supported"})
 
         text = request.get_data(as_text=True)
-        command_match = matcher.match(
-            text, disabled_commands=state.disabled_commands[language]
-        )
+        command_match = matcher.match(text)
 
         if command_match is None:
             return jsonify({"type": "error", "error": "No match"})

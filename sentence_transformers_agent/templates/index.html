@@ -18,55 +18,23 @@
             margin-bottom: 20px;
             width: 100%;
         }
-        .nav-link {
-            display: inline-block;
-            margin-bottom: 20px;
-            padding: 10px 20px;
-            background-color: #4CAF50;
-            color: white;
-            text-decoration: none;
-            border-radius: 4px;
-        }
-        .nav-link:hover {
-            background-color: #45a049;
-        }
-        .header {
-            margin-bottom: 30px;
-        }
-        .tabs {
-            display: inline-flex;
-            border-bottom: 2px solid #ddd;
-        }
-        .tab {
-            padding: 10px 20px;
-            cursor: pointer;
-            border: none;
-            background: none;
-            font-size: 16px;
-            color: #666;
-            position: relative;
-            top: 2px;
-            text-decoration: none;
-        }
-        .tab:hover {
-            color: #333;
-            background-color: transparent;
-        }
-        .tab.active {
-            color: #4CAF50;
-            font-weight: bold;
-        }
-        .tab.active:before {
-            content: '';
-            position: absolute;
-            bottom: -2px;
-            left: 0;
-            right: 0;
-            height: 2px;
-            background-color: #4CAF50;
-        }
         button:focus {
             outline: none;
+        }
+        .save-container {
+            margin-bottom: 20px;
+        }
+        .save-btn {
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .save-btn:hover {
+            background-color: #45a049;
         }
         table {
             width: 100%;
@@ -108,26 +76,105 @@
             padding: 20px;
             text-align: center;
         }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .recognize-btn {
+            padding: 12px 24px;
+            font-size: 16px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .recognize-btn:hover {
+            background-color: #45a049;
+        }
+        .recognize-btn:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        #result {
+            margin-top: 20px;
+            margin-bottom: 20px;
+            padding: 15px;
+            border-radius: 4px;
+            display: none;
+        }
+        #result.success {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        #result.error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        #result h3 {
+            margin-top: 0;
+        }
+        .info {
+            color: #666;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+        hr {
+            margin: 40px 0;
+            border: none;
+            border-top: 1px solid #ddd;
+        }
+        .test-row {
+            display: flex;
+            align-items: flex-end;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .test-row input[type="text"] {
+            flex: 1;
+        }
     </style>
 </head>
 <body>
-    <div class="header">
-        <div class="tabs">
-            <button class="tab active">Commands</button>
-            <button class="tab" onclick="window.location.href='/recognize'">Test</button>
-        </div>
-    </div>
-    
     <h1>Commands</h1>
     
     <label for="language-select"><strong>Select Language:</strong></label>
-    <select id="language-select" onchange="loadCommands()">
+    <select id="language-select" onchange="loadCommands(); updateTestButtonState()">
         <option value="">Loading languages...</option>
     </select>
     
+    <div class="save-container">
+        <button id="save-btn" class="save-btn" onclick="saveDisabledCommands()" disabled>Save Disabled Commands</button>
+    </div>
+
+    <div class="test-row">
+        <div style="flex: 1;">
+            <label for="text-input">Enter Text:</label>
+            <input type="text" id="text-input" placeholder="Enter text to recognize..." onkeypress="handleEnter(event)">
+        </div>
+        <button id="recognize-btn" class="recognize-btn" onclick="recognize()" disabled>Recognize</button>
+    </div>
+
+    <div id="result"></div>
+
     <table id="commands-table" style="display: none;">
         <thead>
             <tr>
+                <th style="width: 50px;">Select</th>
                 <th>Name</th>
                 <th>Description</th>
             </tr>
@@ -139,9 +186,10 @@
     <div id="no-commands" class="no-commands" style="display: none;">
         No commands found for this language.
     </div>
-
+    
     <script>
         let currentLanguage = '';
+        let testLanguage = '';
 
         async function loadLanguages() {
             try {
@@ -163,12 +211,6 @@
             }
         }
 
-        function escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
-        }
-
         async function loadCommands() {
             const select = document.getElementById('language-select');
             const language = select.value;
@@ -177,10 +219,13 @@
                 document.getElementById('commands-table').style.display = 'none';
                 document.getElementById('no-commands').style.display = 'none';
                 currentLanguage = '';
+                document.getElementById('save-btn').disabled = true;
                 return;
             }
 
             currentLanguage = language;
+            testLanguage = language;
+            updateTestButtonState();
 
             try {
                 const response = await fetch(`/api/commands/${language}`);
@@ -196,10 +241,27 @@
                     commands.forEach(cmd => {
                         const row = document.createElement('tr');
                         row.className = 'command-row';
-                        row.innerHTML = `
-                            <td>${escapeHtml(cmd.name)}</td>
-                            <td>${cmd.description ? escapeHtml(cmd.description) : 'No description'}</td>
-                        `;
+                        
+                        const selectCell = document.createElement('td');
+                        const checkbox = document.createElement('input');
+                        checkbox.type = 'checkbox';
+                        checkbox.id = `cmd_${cmd.name}`;
+                        checkbox.checked = !cmd.disabled;
+                        checkbox.onchange = function() {
+                            updateSaveButton();
+                        };
+                        selectCell.appendChild(checkbox);
+                        
+                        const nameCell = document.createElement('td');
+                        nameCell.innerHTML = `<strong>${escapeHtml(cmd.name)}</strong>`;
+                        
+                        const descCell = document.createElement('td');
+                        descCell.textContent = cmd.description || 'No description';
+                        
+                        row.appendChild(selectCell);
+                        row.appendChild(nameCell);
+                        row.appendChild(descCell);
+                        
                         row.onclick = function(e) {
                             if (e.target.type !== 'checkbox') {
                                 this.classList.toggle('expanded');
@@ -254,6 +316,129 @@
                 document.getElementById('commands-table').style.display = 'none';
                 document.getElementById('no-commands').style.display = 'block';
                 document.getElementById('no-commands').textContent = 'Error loading commands.';
+            }
+        }
+
+        function updateSaveButton() {
+            const select = document.getElementById('language-select');
+            const language = select.value;
+            if (!language) {
+                document.getElementById('save-btn').disabled = true;
+                return;
+            }
+            
+            document.getElementById('save-btn').disabled = false;
+        }
+
+        function updateTestButtonState() {
+            const text = document.getElementById('text-input').value.trim();
+            document.getElementById('recognize-btn').disabled = !(testLanguage && text);
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function recognize() {
+            const language = testLanguage;
+            const text = document.getElementById('text-input').value.trim();
+            const resultDiv = document.getElementById('result');
+            const button = document.getElementById('recognize-btn');
+            
+            if (!language || !text) {
+                return;
+            }
+            
+            button.disabled = true;
+            button.textContent = 'Recognizing...';
+            resultDiv.style.display = 'none';
+            
+            try {
+                const response = await fetch(`/recognize/${language}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'text/plain'
+                    },
+                    body: text
+                });
+                
+                const data = await response.json();
+                
+                resultDiv.style.display = 'block';
+                
+                if (data.type === 'error') {
+                    resultDiv.className = 'error';
+                    resultDiv.innerHTML = `<h3>Error</h3><p>${escapeHtml(data.error)}</p>`;
+                } else if (data.type === 'match') {
+                    resultDiv.className = 'success';
+                    const match = data.match;
+                    let html = `<h3>Match Found!</h3>`;
+                    html += `<p><strong>Command:</strong> ${escapeHtml(match.command)}</p>`;
+                    
+                    if (match.template) {
+                        html += `<p><strong>Template:</strong> ${escapeHtml(match.template)}</p>`;
+                    }
+                    
+                    if (match.data && Object.keys(match.data).length > 0) {
+                        html += `<p><strong>Data:</strong> ${escapeHtml(JSON.stringify(match.data))}</p>`;
+                    }
+                    
+                    if (match.data_text && Object.keys(match.data_text).length > 0) {
+                        html += `<p><strong>Data (text):</strong> ${escapeHtml(JSON.stringify(match.data_text))}</p>`;
+                    }
+                    
+                    resultDiv.innerHTML = html;
+                } else {
+                    resultDiv.className = 'error';
+                    resultDiv.innerHTML = `<h3>Error</h3><p>Unknown response type</p>`;
+                }
+            } catch (error) {
+                resultDiv.style.display = 'block';
+                resultDiv.className = 'error';
+                resultDiv.innerHTML = `<h3>Error</h3><p>${escapeHtml(error.message)}</p>`;
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Recognize';
+            }
+        }
+
+        function handleEnter(event) {
+            if (event.key === 'Enter') {
+                recognize();
+            }
+        }
+
+        document.getElementById('text-input').addEventListener('input', updateTestButtonState);
+
+        async function saveDisabledCommands() {
+            const language = currentLanguage;
+            const checkboxes = document.querySelectorAll(`#commands-body input[type="checkbox"]`);
+            const disabledNames = [];
+            
+            checkboxes.forEach(cb => {
+                if (!cb.checked) {
+                    disabledNames.push(cb.id.replace('cmd_', ''));
+                }
+            });
+            
+            try {
+                const response = await fetch(`/api/commands/${language}/disabled`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ disabled: disabledNames })
+                });
+                
+                if (response.ok) {
+                    alert('Disabled commands saved!');
+                    updateSaveButton();
+                }
+            } catch (error) {
+                console.error('Error saving disabled commands:', error);
+                alert('Error saving disabled commands');
             }
         }
 
