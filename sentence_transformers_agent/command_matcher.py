@@ -4,6 +4,7 @@ import datetime
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from enum import Enum, auto
 from functools import partial
 from typing import Any, Collection, Dict, List, Optional, Union
 
@@ -191,6 +192,22 @@ class CommandMatch:
     """How close the best command was to the second best (examples only)."""
 
 
+class CommandMatchFailureReason(Enum):
+    """Reason for command match failure."""
+
+    NO_COMMANDS = auto()
+    NO_MATCH = auto()
+    BELOW_THRESHOLD = auto()
+    BELOW_MARGIN = auto()
+
+
+@dataclass
+class CommandMatchFailure:
+    reason: CommandMatchFailureReason
+    best_command: Optional[Command] = None
+    second_best_command: Optional[Command] = None
+
+
 class CommandMatcher:
     def __init__(self, model: SentenceTransformer) -> None:
         self.model = model
@@ -232,9 +249,9 @@ class CommandMatcher:
         threshold: float = _THRESHOLD,
         min_margin: float = _MARGIN,
         disabled_commands: Optional[Collection[str]] = None,
-    ) -> Optional[CommandMatch]:
+    ) -> Optional[Union[CommandMatch, CommandMatchFailure]]:
         if not self.all_commands:
-            return None  # no commands
+            return CommandMatchFailure(CommandMatchFailureReason.NO_COMMANDS)
 
         # Check for template match first
         for command in self.all_commands:
@@ -254,7 +271,8 @@ class CommandMatcher:
                 )
 
         if self.centroids is None:
-            return None  # no fuzzy commands
+            # No fuzzy commands, so no match possible
+            return CommandMatchFailure(CommandMatchFailureReason.NO_MATCH)
 
         # Encode query
         q = self.model.encode(
@@ -271,6 +289,7 @@ class CommandMatcher:
 
         for i, best_idx in enumerate(order):
             best_score = float(sims[best_idx])
+            best_command = self.centroid_commands[best_idx]
             if best_score < threshold:
                 # Below threshold
                 _LOGGER.debug(
@@ -279,20 +298,15 @@ class CommandMatcher:
                     best_score,
                     threshold,
                 )
-                return None
+                return CommandMatchFailure(
+                    CommandMatchFailureReason.BELOW_THRESHOLD, best_command=best_command
+                )
 
-            best_command = self.centroid_commands[best_idx]
             if disabled_commands and (best_command.name in disabled_commands):
+                _LOGGER.debug("Matched '%s' but is was disabled", best_command.name)
                 continue
 
-            # Run extractors
-            best_command_data: Dict[str, Any] = {}
-            if best_command.extractors:
-                for extractor_func in best_command.extractors:
-                    best_command_data = extractor_func(
-                        text=text, data=best_command_data
-                    )
-
+            # Check how close this command was to the next one
             margin: Optional[float] = None
             if (i + 1) < len(order):
                 second_best_idx = order[i + 1]
@@ -308,11 +322,23 @@ class CommandMatcher:
                         margin,
                         min_margin,
                     )
-                    return None
+                    return CommandMatchFailure(
+                        CommandMatchFailureReason.BELOW_MARGIN,
+                        best_command=best_command,
+                        second_best_command=second_best_command,
+                    )
+
+            # Run extractors
+            best_command_data: Dict[str, Any] = {}
+            if best_command.extractors:
+                for extractor_func in best_command.extractors:
+                    best_command_data = extractor_func(
+                        text=text, data=best_command_data
+                    )
 
             return CommandMatch(best_command, data=best_command_data, margin=margin)
 
-        return None
+        return CommandMatchFailure(CommandMatchFailureReason.NO_MATCH)
 
 
 def l2_normalize(x: np.ndarray, axis: int = -1, eps: float = 1e-12) -> np.ndarray:
