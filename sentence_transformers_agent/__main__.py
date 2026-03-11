@@ -73,7 +73,7 @@ async def main() -> None:
 
     flask_thread = threading.Thread(
         target=flask_app.run,
-        kwargs={"host": "0.0.0.0", "port": 5000, "debug": False, "use_reloader": False},
+        kwargs={"host": "0.0.0.0", "port": 5000, "debug": True, "use_reloader": False},
         daemon=True,
     )
     flask_thread.start()

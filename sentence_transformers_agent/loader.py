@@ -66,9 +66,14 @@ class CommandLoader:
             language_family, force_multilingual=force_multilingual
         )
 
-    def clear_matchers(self, ) -> None:
+    def clear_matchers(self, language: Optional[str] = None) -> None:
         """Ensures matchers must be reloaded next time."""
-        self.matchers.clear()
+        if language:
+            language = normalize_language(language)
+            self.matchers.pop(language, None)
+        else:
+            # All languages
+            self.matchers.clear()
 
     def _load_fallback_matcher(self) -> Optional[CommandMatcher]:
         # Fall back to using the English commands with the multilingual model.

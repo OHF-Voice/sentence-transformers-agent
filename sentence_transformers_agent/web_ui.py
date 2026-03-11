@@ -1,9 +1,20 @@
+import logging
 from pathlib import Path
 
-from flask import Flask, render_template, jsonify, send_file, redirect, url_for, request
+from flask import (
+    Flask,
+    render_template,
+    jsonify,
+    send_file,
+    redirect,
+    url_for,
+    request,
+)
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .state import AppState
+
+_LOGGER = logging.getLogger()
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -28,13 +39,45 @@ def get_flask_app(state: AppState) -> Flask:
     flask_app.wsgi_app = IngressPrefixMiddleware(flask_app.wsgi_app)
 
     @flask_app.route("/")
-    def index():
+    def index() -> str:
         return render_template("index.html", state=state)
 
-    @flask_app.route("/reload")
-    def reload():
+    @flask_app.route("/reload/<language>")
+    def reload(language: str):
         """Forces matchers to be reloaded on next use."""
-        state.loader.clear_matchers()
+        state.loader.clear_matchers(language)
         return redirect(url_for("index"))
+
+    @flask_app.route("/api/languages")
+    def languages():
+        """Returns list of available languages."""
+        return jsonify(list(state.loader.lang_command_dirs.keys()))
+
+    @flask_app.route("/api/commands/<language>")
+    def commands(language: str):
+        """Returns commands for a specific language."""
+        matcher = state.loader.get_matcher(language)
+        if not matcher:
+            return jsonify([])
+
+        command_list = []
+        for cmd in matcher.all_commands:
+            templates = []
+            if cmd.templates:
+                for intent_name, intent in cmd.templates.intents.items():
+                    for intent_data in intent.data:
+                        for sentence in intent_data.sentence_texts:
+                            templates.append(sentence)
+
+            command_list.append(
+                {
+                    "name": cmd.name,
+                    "description": cmd.description or "",
+                    "examples": cmd.examples or [],
+                    "templates": templates,
+                }
+            )
+
+        return jsonify(sorted(command_list, key=lambda x: x["name"]))
 
     return flask_app

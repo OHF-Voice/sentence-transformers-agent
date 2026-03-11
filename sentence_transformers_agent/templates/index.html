@@ -2,9 +2,205 @@
 <html>
 <head>
     <title>Sentence Transformers Agent</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        h1 {
+            color: #333;
+        }
+        select {
+            padding: 10px;
+            font-size: 16px;
+            margin-bottom: 20px;
+            width: 100%;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th {
+            background-color: #f5f5f5;
+            font-weight: bold;
+        }
+        tr.command-row {
+            cursor: pointer;
+        }
+        tr.command-row:hover {
+            background-color: #f0f0f0;
+        }
+        tr.command-row td {
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+        }
+        tr.command-row td:first-child {
+            font-weight: bold;
+        }
+        tr.example-row, tr.template-row {
+            display: none;
+            background-color: #fafafa;
+        }
+        tr.example-row td, tr.template-row td {
+            padding: 8px 20px;
+            border-bottom: 1px solid #eee;
+            font-size: 14px;
+            color: #666;
+        }
+        tr.example-row.expanded, tr.template-row.expanded {
+            display: table-row;
+        }
+        .no-commands {
+            color: #666;
+            font-style: italic;
+            padding: 20px;
+            text-align: center;
+        }
+    </style>
 </head>
 <body>
-    <h1>Hello World!</h1>
-    <p>Welcome to the Sentence Transformers Agent.</p>
+    <h1>Sentence Transformers Agent</h1>
+    
+    <label for="language-select"><strong>Select Language:</strong></label>
+    <select id="language-select" onchange="loadCommands()">
+        <option value="">Loading languages...</option>
+    </select>
+    
+    <table id="commands-table" style="display: none;">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Description</th>
+            </tr>
+        </thead>
+        <tbody id="commands-body">
+        </tbody>
+    </table>
+    
+    <div id="no-commands" class="no-commands" style="display: none;">
+        No commands found for this language.
+    </div>
+
+    <script>
+        let currentLanguage = '';
+
+        async function loadLanguages() {
+            try {
+                const response = await fetch('/api/languages');
+                const languages = await response.json();
+                
+                const select = document.getElementById('language-select');
+                select.innerHTML = '<option value="">Select a language</option>';
+                
+                languages.forEach(lang => {
+                    const option = document.createElement('option');
+                    option.value = lang;
+                    option.textContent = lang;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error loading languages:', error);
+                document.getElementById('language-select').innerHTML = '<option>Error loading languages</option>';
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function loadCommands() {
+            const select = document.getElementById('language-select');
+            const language = select.value;
+            
+            if (!language) {
+                document.getElementById('commands-table').style.display = 'none';
+                document.getElementById('no-commands').style.display = 'none';
+                currentLanguage = '';
+                return;
+            }
+
+            currentLanguage = language;
+
+            try {
+                const response = await fetch(`/api/commands/${language}`);
+                const commands = await response.json();
+                
+                const tbody = document.getElementById('commands-body');
+                tbody.innerHTML = '';
+                
+                if (commands.length === 0) {
+                    document.getElementById('commands-table').style.display = 'none';
+                    document.getElementById('no-commands').style.display = 'block';
+                } else {
+                    commands.forEach(cmd => {
+                        const row = document.createElement('tr');
+                        row.className = 'command-row';
+                        row.innerHTML = `
+                            <td>${escapeHtml(cmd.name)}</td>
+                            <td>${cmd.description ? escapeHtml(cmd.description) : 'No description'}</td>
+                        `;
+                        row.onclick = function(e) {
+                            if (e.target.type !== 'checkbox') {
+                                this.classList.toggle('expanded');
+                                let sibling = this.nextElementSibling;
+                                while (sibling && (sibling.classList.contains('example-row') || sibling.classList.contains('template-row'))) {
+                                    sibling.classList.toggle('expanded');
+                                    sibling = sibling.nextElementSibling;
+                                }
+                            }
+                        };
+                        tbody.appendChild(row);
+                        
+                        if (cmd.examples && cmd.examples.length > 0) {
+                            const exampleRow = document.createElement('tr');
+                            exampleRow.className = 'example-row';
+                            exampleRow.innerHTML = `<td colspan="2"><strong>Examples:</strong></td>`;
+                            tbody.appendChild(exampleRow);
+                            
+                            cmd.examples.forEach(ex => {
+                                const exRow = document.createElement('tr');
+                                exRow.className = 'example-row';
+                                const exCell = document.createElement('td');
+                                exCell.colSpan = 2;
+                                exCell.textContent = ex;
+                                exRow.appendChild(exCell);
+                                tbody.appendChild(exRow);
+                            });
+                        }
+                        
+                        if (cmd.templates && cmd.templates.length > 0) {
+                            const templateRow = document.createElement('tr');
+                            templateRow.className = 'template-row';
+                            templateRow.innerHTML = `<td colspan="2"><strong>Templates:</strong></td>`;
+                            tbody.appendChild(templateRow);
+                            
+                            cmd.templates.forEach(tpl => {
+                                const tplRow = document.createElement('tr');
+                                tplRow.className = 'template-row';
+                                const tplCell = document.createElement('td');
+                                tplCell.colSpan = 2;
+                                tplCell.textContent = tpl;
+                                tplRow.appendChild(tplCell);
+                                tbody.appendChild(tplRow);
+                            });
+                        }
+                    });
+                    document.getElementById('commands-table').style.display = 'table';
+                    document.getElementById('no-commands').style.display = 'none';
+                }
+            } catch (error) {
+                console.error('Error loading commands:', error);
+                document.getElementById('commands-table').style.display = 'none';
+                document.getElementById('no-commands').style.display = 'block';
+                document.getElementById('no-commands').textContent = 'Error loading commands.';
+            }
+        }
+
+        loadLanguages();
+    </script>
 </body>
 </html>
