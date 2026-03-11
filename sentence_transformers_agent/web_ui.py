@@ -14,6 +14,8 @@ BASE_DIR = Path(__file__).resolve().parent
 
 
 class IngressPrefixMiddleware:
+    """Needed for Home Assistant ingress."""
+
     def __init__(self, app):
         self.app = app
 

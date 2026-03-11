@@ -272,6 +272,14 @@ class CommandMatcher:
         if not self.all_commands:
             return CommandMatchFailure(CommandMatchFailureReason.NO_COMMANDS)
 
+        _LOGGER.debug(
+            "Matching '%s' (threshold=%s, min_margin=%s, disabled_commands=%s)",
+            text,
+            threshold,
+            min_margin,
+            disabled_commands,
+        )
+
         # Check for template match first
         for command in self.all_commands:
             if not command.templates:
@@ -306,7 +314,7 @@ class CommandMatcher:
         sims = (self.centroids @ q.T).squeeze(-1)  # shape (N,)
         order = np.argsort(-sims)  # descending
 
-        for i, best_idx in enumerate(order):
+        for order_idx, best_idx in enumerate(order):
             best_score = float(sims[best_idx])
             best_command = self.centroid_commands[best_idx]
             if best_score < threshold:
@@ -327,13 +335,20 @@ class CommandMatcher:
 
             # Check how close this command was to the next one
             margin: Optional[float] = None
-            if (i + 1) < len(order):
-                second_best_idx = order[i + 1]
+            second_order_idx = order_idx + 1
+            while second_order_idx < len(order):
+                second_best_idx = order[second_order_idx]
+                second_best_command = self.centroid_commands[second_best_idx]
+                second_order_idx += 1
+                if disabled_commands and (
+                    second_best_command.name in disabled_commands
+                ):
+                    continue
+
                 second_best_score = float(sims[second_best_idx])
                 margin = best_score - second_best_score
                 if margin < min_margin:
                     # Too close to other command
-                    second_best_command = self.centroid_commands[second_best_idx]
                     _LOGGER.debug(
                         "Matched '%s' but it was too close to '%s' (margin=%s, min_margin=%s)",
                         best_command.name,
