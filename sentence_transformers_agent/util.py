@@ -56,3 +56,8 @@ def is_template_string(maybe_template: str) -> bool:
     return "{" in maybe_template and (
         "{%" in maybe_template or "{{" in maybe_template or "{#" in maybe_template
     )
+
+
+def normalize_language(language: str) -> str:
+    # en_US -> en-us
+    return language.lower().replace("_", "-")

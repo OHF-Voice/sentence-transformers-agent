@@ -8,6 +8,7 @@ from sentence_transformers import SentenceTransformer
 
 from .command_matcher import Command, CommandMatcher
 from .const import Model
+from .util import normalize_language
 
 _LOGGER = logging.getLogger()
 
@@ -32,17 +33,13 @@ class CommandLoader:
                 if not lang_command_dir.is_dir():
                     continue
 
-                lang = lang_command_dir.name
-
-                # en_US -> en-us
-                lang = lang.lower().replace("_", "-")
-
+                lang = normalize_language(lang_command_dir.name)
                 self.lang_command_dirs[lang].append(lang_command_dir)
 
     def get_matcher(
         self, language: str, force_multilingual: bool = False
     ) -> Optional[CommandMatcher]:
-        language = language.lower().replace("_", "-")
+        language = normalize_language(language)
 
         matcher = self.matchers.get(language)
         if matcher is not None:
@@ -68,6 +65,10 @@ class CommandLoader:
         return self._load_matcher(
             language_family, force_multilingual=force_multilingual
         )
+
+    def clear_matchers(self, ) -> None:
+        """Ensures matchers must be reloaded next time."""
+        self.matchers.clear()
 
     def _load_fallback_matcher(self) -> Optional[CommandMatcher]:
         # Fall back to using the English commands with the multilingual model.

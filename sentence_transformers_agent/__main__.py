@@ -13,6 +13,7 @@ from wyoming.server import AsyncEventHandler, AsyncServer
 from .agent import async_converse
 from .hass_api import HomeAssistant
 from .loader import CommandLoader
+from .state import AppState
 
 _LOGGER = logging.getLogger()
 
@@ -55,21 +56,23 @@ async def main() -> None:
     hass = HomeAssistant(
         token=args.hass_token, websocket_api_url=args.hass_websocket_api
     )
-    loader = CommandLoader(
-        command_dirs=args.command_dir,
-        model_cache_dir=args.model_cache_dir,
-        model_local_files=args.model_local_files,
+    state = AppState(
+        loader=CommandLoader(
+            command_dirs=args.command_dir,
+            model_cache_dir=args.model_cache_dir,
+            model_local_files=args.model_local_files,
+        )
     )
     server = AsyncServer.from_uri(args.uri)
     _LOGGER.info("Ready")
-    await server.run(partial(EventHandler, hass, loader, args))
+    await server.run(partial(EventHandler, hass, state, args))
 
 
 class EventHandler(AsyncEventHandler):
     def __init__(
         self,
         hass: HomeAssistant,
-        loader: CommandLoader,
+        state: AppState,
         cli_args: argparse.Namespace,
         *args,
         **kwargs,
@@ -77,7 +80,7 @@ class EventHandler(AsyncEventHandler):
         super().__init__(*args, **kwargs)
 
         self.hass = hass
-        self.loader = loader
+        self.state = state
         self.args = cli_args
 
     async def handle_event(self, event: Event) -> bool:
@@ -116,7 +119,7 @@ class EventHandler(AsyncEventHandler):
                 self.hass,
                 text,
                 language=lang,
-                loader=self.loader,
+                loader=self.state.loader,
                 satellite_id=satellite_id,
             )
             if not success:

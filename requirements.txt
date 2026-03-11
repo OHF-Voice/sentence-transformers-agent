@@ -7,3 +7,5 @@ jinja2
 voluptuous
 aiohttp
 wyoming
+flask
+flask-cors
