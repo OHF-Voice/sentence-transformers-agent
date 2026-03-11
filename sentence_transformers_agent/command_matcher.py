@@ -15,6 +15,7 @@ from lingua_franca.parse import extract_duration, extract_number
 from sentence_transformers import SentenceTransformer
 
 _THRESHOLD = 0.85
+_MARGIN = 0.02
 
 _LOGGER = logging.getLogger()
 
@@ -185,6 +186,9 @@ class CommandMatch:
     data_text: Optional[Dict[str, str]] = None
     template_result: Optional[RecognizeResult] = None
 
+    margin: Optional[float] = None
+    """How close the best command was to the second best (examples only)."""
+
 
 class CommandMatcher:
     def __init__(self, model: SentenceTransformer) -> None:
@@ -225,6 +229,7 @@ class CommandMatcher:
         self,
         text: str,
         threshold: float = _THRESHOLD,
+        min_margin: float = _MARGIN,
         disabled_commands: Optional[Collection[str]] = None,
     ) -> Optional[CommandMatch]:
         if not self.all_commands:
@@ -262,7 +267,8 @@ class CommandMatcher:
 
         sims = (self.centroids @ q.T).squeeze(-1)  # shape (N,)
         order = np.argsort(-sims)  # descending
-        for best_idx in order:
+
+        for i, best_idx in enumerate(order):
             best_score = float(sims[best_idx])
             if best_score < threshold:
                 # Below threshold
@@ -286,7 +292,24 @@ class CommandMatcher:
                         text=text, data=best_command_data
                     )
 
-            return CommandMatch(best_command, data=best_command_data)
+            margin: Optional[float] = None
+            if (i + 1) < len(order):
+                second_best_idx = order[i + 1]
+                second_best_score = float(sims[second_best_idx])
+                margin = best_score - second_best_score
+                if margin < min_margin:
+                    # Too close to other command
+                    second_best_command = self.centroid_commands[second_best_idx]
+                    _LOGGER.debug(
+                        "Matched '%s' but it was too close to '%s' (margin=%s, min_margin=%s)",
+                        best_command.name,
+                        second_best_command.name,
+                        margin,
+                        min_margin,
+                    )
+                    return None
+
+            return CommandMatch(best_command, data=best_command_data, margin=margin)
 
         return None
 

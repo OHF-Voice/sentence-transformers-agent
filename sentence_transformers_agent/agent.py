@@ -3,8 +3,8 @@ from collections.abc import Mapping
 from typing import Any, Dict, Optional, Tuple
 
 from .hass_api import HomeAssistant
-from .util import get_environment, is_template_string, normalize_language
 from .state import AppState
+from .util import get_environment, is_template_string, normalize_language
 
 _LOGGER = logging.getLogger(__name__)
 

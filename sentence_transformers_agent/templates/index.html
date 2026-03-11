@@ -362,7 +362,7 @@
             resultDiv.style.display = 'none';
             
             try {
-                const response = await fetch(`/recognize/${language}`, {
+                const response = await fetch(`/api/recognize/${language}`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'text/plain'

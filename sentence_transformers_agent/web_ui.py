@@ -1,14 +1,7 @@
 import logging
 from pathlib import Path
 
-from flask import (
-    Flask,
-    render_template,
-    jsonify,
-    redirect,
-    url_for,
-    request,
-)
+from flask import Flask, jsonify, redirect, render_template, request, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .state import AppState
@@ -97,7 +90,7 @@ def get_flask_app(state: AppState) -> Flask:
         disabled_set = state.disabled_commands.get(language, set())
         return jsonify(list(disabled_set))
 
-    @flask_app.route("/recognize/<language>", methods=["POST"])
+    @flask_app.route("/api/recognize/<language>", methods=["POST"])
     def recognize(language: str):
         """Recognize a command from text."""
         language = normalize_language(language)
@@ -128,6 +121,7 @@ def get_flask_app(state: AppState) -> Flask:
                         )
                         else None
                     ),
+                    "margin": command_match.margin,
                 },
             }
         )
