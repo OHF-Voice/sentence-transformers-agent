@@ -2,6 +2,7 @@ import logging
 from collections.abc import Mapping
 from typing import Any, Dict, Optional, Tuple
 
+from .command_matcher import CommandMatchFailure
 from .hass_api import HomeAssistant
 from .state import AppState
 from .util import get_environment, is_template_string, normalize_language
@@ -27,7 +28,7 @@ async def async_converse(
     result = matcher.match(
         text, disabled_commands=state.disabled_commands.get(language)
     )
-    if result is None:
+    if isinstance(result, CommandMatchFailure):
         return (False, "Command not recognized")
 
     _LOGGER.debug(

@@ -4,6 +4,7 @@ from pathlib import Path
 from flask import Flask, jsonify, redirect, render_template, request, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+from .command_matcher import CommandMatchFailure, CommandMatchFailureReason
 from .state import AppState
 from .util import normalize_language
 
@@ -28,8 +29,8 @@ class IngressPrefixMiddleware:
 
 def get_flask_app(state: AppState) -> Flask:
     flask_app = Flask(__name__, template_folder=str(BASE_DIR / "templates"))
-    flask_app.wsgi_app = ProxyFix(flask_app.wsgi_app, x_proto=1, x_host=1)
-    flask_app.wsgi_app = IngressPrefixMiddleware(flask_app.wsgi_app)
+    flask_app.wsgi_app = ProxyFix(flask_app.wsgi_app, x_proto=1, x_host=1)  # type: ignore[method-assign]
+    flask_app.wsgi_app = IngressPrefixMiddleware(flask_app.wsgi_app)  # type: ignore[method-assign]
 
     @flask_app.route("/")
     def index() -> str:
@@ -59,7 +60,7 @@ def get_flask_app(state: AppState) -> Flask:
         for cmd in matcher.all_commands:
             templates = []
             if cmd.templates:
-                for intent_name, intent in cmd.templates.intents.items():
+                for intent in cmd.templates.intents.values():
                     for intent_data in intent.data:
                         for sentence in intent_data.sentence_texts:
                             templates.append(sentence)
@@ -104,8 +105,19 @@ def get_flask_app(state: AppState) -> Flask:
             text, disabled_commands=state.disabled_commands.get(language)
         )
 
-        if command_match is None:
-            return jsonify({"type": "error", "error": "No match"})
+        if isinstance(command_match, CommandMatchFailure):
+            error_messages = {
+                CommandMatchFailureReason.NO_COMMANDS: "No commands available",
+                CommandMatchFailureReason.NO_MATCH: "No match found",
+                CommandMatchFailureReason.BELOW_THRESHOLD: "Match below threshold",
+                CommandMatchFailureReason.BELOW_MARGIN: "Match too close to another command",
+            }
+            return jsonify(
+                {
+                    "type": "error",
+                    "error": error_messages.get(command_match.reason, "Unknown error"),
+                }
+            )
 
         return jsonify(
             {

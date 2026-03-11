@@ -3,7 +3,12 @@ from pathlib import Path
 import pytest
 from sentence_transformers import SentenceTransformer
 
-from sentence_transformers_agent import Command, CommandMatcher, Model
+from sentence_transformers_agent import (
+    Command,
+    CommandMatcher,
+    CommandMatchFailure,
+    Model,
+)
 
 _TESTS_DIR = Path(__file__).parent
 _REPO_DIR = _TESTS_DIR.parent
@@ -38,18 +43,18 @@ def matcher_fixture(model: SentenceTransformer) -> CommandMatcher:
 
 def test_template_match(matcher: CommandMatcher) -> None:
     result = matcher.match("turn on the lights")
-    assert result is not None
+    assert not isinstance(result, CommandMatchFailure)
     assert result.command.name == "lights_on"
     assert result.template_result is not None
 
 
 def test_fuzzy_match(matcher: CommandMatcher) -> None:
     result = matcher.match("lights off")
-    assert result is not None
+    assert not isinstance(result, CommandMatchFailure)
     assert result.command.name == "lights_off"
     assert result.template_result is None
 
 
 def test_no_match(matcher: CommandMatcher) -> None:
     result = matcher.match("this shouldn't match anything")
-    assert result is None
+    assert isinstance(result, CommandMatchFailure)

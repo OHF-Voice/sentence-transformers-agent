@@ -16,7 +16,7 @@ from lingua_franca.parse import extract_duration, extract_number
 from sentence_transformers import SentenceTransformer
 
 _THRESHOLD = 0.85
-_MARGIN = 0.02
+_MARGIN = 0.015
 
 _LOGGER = logging.getLogger()
 
@@ -207,6 +207,25 @@ class CommandMatchFailure:
     best_command: Optional[Command] = None
     second_best_command: Optional[Command] = None
 
+    def to_string(self) -> str:
+        text = ""
+        if self.reason == CommandMatchFailureReason.NO_COMMANDS:
+            text += "no commands"
+        elif self.reason == CommandMatchFailureReason.NO_MATCH:
+            text += "no match"
+        elif self.reason == CommandMatchFailureReason.BELOW_THRESHOLD:
+            text += "matched command was below threshold"
+            if self.best_command:
+                text += f", command={self.best_command.name}"
+        elif self.reason == CommandMatchFailureReason.BELOW_MARGIN:
+            text += "matched command was too close to another command"
+            if self.best_command:
+                text += f", command={self.best_command.name}"
+            if self.second_best_command:
+                text += f", other_command={self.second_best_command.name}"
+
+        return text
+
 
 class CommandMatcher:
     def __init__(self, model: SentenceTransformer) -> None:
@@ -249,7 +268,7 @@ class CommandMatcher:
         threshold: float = _THRESHOLD,
         min_margin: float = _MARGIN,
         disabled_commands: Optional[Collection[str]] = None,
-    ) -> Optional[Union[CommandMatch, CommandMatchFailure]]:
+    ) -> Union[CommandMatch, CommandMatchFailure]:
         if not self.all_commands:
             return CommandMatchFailure(CommandMatchFailureReason.NO_COMMANDS)
 
