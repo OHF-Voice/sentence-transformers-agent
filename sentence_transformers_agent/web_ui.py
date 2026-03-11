@@ -80,4 +80,36 @@ def get_flask_app(state: AppState) -> Flask:
 
         return jsonify(sorted(command_list, key=lambda x: x["name"]))
 
+    @flask_app.route("/recognize/<language>", methods=["POST"])
+    def recognize(language: str):
+        """Recognize a command from text."""
+        matcher = state.loader.get_matcher(language)
+        if matcher is None:
+            return jsonify({"type": "error", "error": "Language not supported"})
+
+        text = request.get_data(as_text=True)
+        command_match = matcher.match(text)
+
+        if command_match is None:
+            return jsonify({"type": "error", "error": "No match"})
+
+        return jsonify(
+            {
+                "type": "match",
+                "match": {
+                    "command": command_match.command.name,
+                    "data": command_match.data,
+                    "data_text": command_match.data_text,
+                    "template": (
+                        command_match.template_result.intent_sentence.text
+                        if (
+                            command_match.template_result
+                            and command_match.template_result.intent_sentence
+                        )
+                        else None
+                    ),
+                },
+            }
+        )
+
     return flask_app
