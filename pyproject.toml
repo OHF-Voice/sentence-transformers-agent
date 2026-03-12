@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=62.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name        = "sentence-transformers-agent"
+version     = "0.1.0"
+license     = {text = "Apache-2.0"}
+description = "A conversation agent that uses strict and fuzzy matching"
+readme      = "README.md"
+authors     = [
+    {name = "The Home Assistant Authors", email = "hello@home-assistant.io"}
+]
+requires-python = ">=3.9"
+dependencies = [
+    "PyYAML",
+    "hassil",
+    "sentence-transformers",
+    "lingua-franca",
+    "numpy",
+    "jinja2",
+    "voluptuous",
+    "aiohttp",
+    "wyoming",
+    "flask",
+    "flask-cors",
+]
+
+[project.optional-dependencies]
+dev = [
+    "black==25.11.0",
+    "flake8==7.3.0",
+    "mypy==1.19.0",
+    "pylint==4.0.2",
+    "pytest==8.4.2",
+    "pytest-asyncio==1.3.0",
+    "types-PyYAML==6.0.12.20250915",
+]
+
+[project.urls]
+"Source Code" = "https://github.com/OHF-Voice/sentence-transformers-agent"
+
+[tool.setuptools]
+platforms = ["any"]
+zip-safe  = true
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["sentence_transformers_agent"]
+exclude = ["tests", "tests.*"]
+
+

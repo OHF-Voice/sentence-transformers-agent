@@ -8,5 +8,8 @@ tmp/
 build
 htmlcov
 
+*.egg-info/
+*.ipynb-checkpoints/
+
 /local/
 /.venv/
