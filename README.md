@@ -1,3 +1,6 @@
+> [!WARNING]
+> This project is a **prototype** and is not production-ready.
+
 # Sentence Transformers Agent
 
 A [Wyoming][wyoming] protocol [conversation agent][conversation] for Home Assistant that uses a combination of [hassil][hassil] templates and [sentence transformers][sentence_transformers] to handle voice commands.
