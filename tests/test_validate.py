@@ -184,6 +184,13 @@ def test_validate() -> None:
             with open(command_path, "r", encoding="utf-8") as command_file:
                 command_dict = safe_load(command_file)
 
+            expected_name = command_path.stem
+            actual_name = command_dict.get("name")
+            if actual_name != expected_name:
+                raise ValueError(
+                    f"File '{command_path}' has name '{actual_name}', expected '{expected_name}'"
+                )
+
             try:
                 validate_with_humanized_errors(command_dict, COMMAND_SCHEMA)  # type: ignore[arg-type]
             except vol.Error as err:
