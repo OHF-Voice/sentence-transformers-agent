@@ -27,6 +27,6 @@ For templates, these are predefined `{list}` values whereas examples use extract
 <!-- Links -->
 
 [wyoming]: https://www.home-assistant.io/integrations/wyoming/
-[converation]: https://www.home-assistant.io/integrations/conversation/
+[conversation]: https://www.home-assistant.io/integrations/conversation/
 [hassil]: https://github.com/home-assistant/hassil
 [sentence_transformers]: https://huggingface.co/sentence-transformers
