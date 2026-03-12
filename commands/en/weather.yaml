@@ -1,7 +1,7 @@
 ---
 language: en
 
-name: Weather forecast
+name: weather
 description: Respond with today's weather forecast
 
 templates:

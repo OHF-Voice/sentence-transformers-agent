@@ -1,7 +1,7 @@
 ---
 language: en
 
-name: Get time
+name: get_time
 description: Respond with the current time
 
 templates:

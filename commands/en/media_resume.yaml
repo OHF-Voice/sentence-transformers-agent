@@ -1,7 +1,7 @@
 ---
 language: en
 
-name: Media resume
+name: media_resume
 description: Resume playing paused media player
 
 templates:

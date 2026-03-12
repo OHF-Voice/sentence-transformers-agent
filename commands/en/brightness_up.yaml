@@ -1,7 +1,7 @@
 ---
 language: en
 
-name: Increase brightness
+name: brightness_up
 description: Increase the brightness of lights in the satellite's area
 
 templates:

@@ -1,7 +1,7 @@
 ---
 language: en
 
-name: Timer resume
+name: timer_resume
 description: Resume a paused timer
 
 templates:

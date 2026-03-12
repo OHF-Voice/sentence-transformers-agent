@@ -1,7 +1,7 @@
 ---
 language: en
 
-name: Timer cancel
+name: timer_cancel
 description: Cancel a running or paused timer
 
 templates:

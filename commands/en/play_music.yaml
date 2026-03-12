@@ -1,7 +1,7 @@
 ---
 language: en
 
-name: Play music
+name: play_music
 description: Search for music and play it on a media player
 enabled: false
 

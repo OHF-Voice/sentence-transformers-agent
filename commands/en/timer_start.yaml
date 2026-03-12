@@ -1,7 +1,7 @@
 ---
 language: en
 
-name: Timer start
+name: timer_start
 description: Start a timer with a duration
 
 templates:

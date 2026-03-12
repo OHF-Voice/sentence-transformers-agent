@@ -1,7 +1,7 @@
 ---
 language: en
 
-name: Set brightness
+name: brightness_set
 description: Set the brightness of lights in the satellite's area
 
 templates:

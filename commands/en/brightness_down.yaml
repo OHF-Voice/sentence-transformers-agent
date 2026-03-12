@@ -1,7 +1,7 @@
 ---
 language: en
 
-name: Decrease brightness
+name: brightness_down
 description: Decrease the brightness of lights in the satellite's area
 
 templates:

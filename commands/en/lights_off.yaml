@@ -1,7 +1,7 @@
 ---
 language: en
 
-name: Lights off
+name: lights_off
 description: Turn off lights in the satellite's area
 
 templates:

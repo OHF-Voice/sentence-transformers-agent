@@ -1,7 +1,7 @@
 ---
 language: en
 
-name: Media next track
+name: media_next
 description: Skip to next track on playing media player
 
 templates:

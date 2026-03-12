@@ -1,7 +1,7 @@
 ---
 language: en
 
-name: Volume up
+name: media_volume_up
 description: Increase volume on playing media player
 
 templates:

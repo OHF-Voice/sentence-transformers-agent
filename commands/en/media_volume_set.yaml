@@ -1,7 +1,7 @@
 ---
 language: en
 
-name: Set volume
+name: media_volume_set
 description: Set the volume of playing media player
 
 templates:

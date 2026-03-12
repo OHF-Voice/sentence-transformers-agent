@@ -1,7 +1,7 @@
 ---
 language: en
 
-name: Timer pause
+name: timer_pause
 description: Pause a running timer
 
 templates:
